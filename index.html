@@ -133,6 +133,14 @@
       <label class="f">Douceur des contours <span class="v" id="vSoft"></span><input type="range" id="rngSoft" min="1" max="80" value="30"></label>
       <label class="c"><input type="checkbox" id="chkSpill" checked> Retirer les reflets verts sur les personnes</label>
 
+      <h3>Sons</h3>
+      <label class="c"><input type="checkbox" id="chkSound"> Sons activés (décompte, déclencheur, jingle)</label>
+      <label class="f">Volume <span class="v" id="vVol"></span><input type="range" id="rngVol" min="0" max="100" value="80"></label>
+      <label class="c"><input type="checkbox" id="chkVoice"> Voix qui annonce le décompte</label>
+      <label class="c"><input type="checkbox" id="chkFire"> Ambiance feu de cheminée en fond</label>
+      <button id="btnTest" class="btn" style="width:100%">Tester les sons</button>
+      <div class="hint" style="margin-top:8px">Sur iPhone, désactivez le mode silencieux (bouton sur le côté) et montez le volume.</div>
+
       <h3>Photo</h3>
       <label class="f">Compte à rebours<select id="selDelay"><option value="3">3 secondes</option><option value="5">5 secondes</option><option value="10">10 secondes</option></select></label>
       <div class="hint">La photo sort directement en 10 × 15 cm : 1800 × 1200 en paysage, 1200 × 1800 en portrait.</div>
@@ -171,7 +179,7 @@ const view = $("view"), vctx = view.getContext("2d");
 const cam = $("cam");
 
 const S = { bg:"photo", bgColor:"#1d6fb8", orient:"auto", mode:"ai", model:"fine", edge:50, gpu:true, invert:false, mirror:true, zoom:100, offX:0, offY:0,
-            tol:40, soft:30, spill:true, delay:"5", autoSave:!IOS, autoBack:true, camId:"" };
+            tol:40, soft:30, spill:true, delay:"5", sound:true, vol:80, voice:true, fire:true, autoSave:!IOS, autoBack:true, camId:"" };
 try { Object.assign(S, JSON.parse(localStorage.getItem("boothPAD3") || "{}")); } catch(e) {}
 const save = () => { try { localStorage.setItem("boothPAD3", JSON.stringify(S)); } catch(e) {} };
 
@@ -424,6 +432,79 @@ function loop() {
 }
 let busyShot = false;
 
+// --- Ambiance sonore (sons fabriqués par le navigateur, aucun fichier) -------
+let AC = null, master = null, noiseBuf = null, fireSrc = null, fireGain = null;
+function audio() {
+  if (!S.sound) return null;
+  try {
+    if (!AC) {
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+      AC = new C(); master = AC.createGain(); master.connect(AC.destination);
+      noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+      const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    master.gain.value = S.vol / 100;
+    if (AC.state === "suspended") AC.resume();
+    return AC;
+  } catch (e) { return null; }
+}
+function tone(f, at, dur, type, vol, f2) {
+  const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + at;
+  o.type = type || "sine"; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
+}
+function burst(at, dur, vol, ftype, freq, q) {
+  const n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(), t = AC.currentTime + at;
+  n.buffer = noiseBuf; f.type = ftype; f.frequency.value = freq; f.Q.value = q || 1;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  n.connect(f); f.connect(g); g.connect(master); n.start(t, Math.random() * 0.5, dur + 0.05);
+}
+function accordion(f, at, dur, vol) { tone(f, at, dur, "sawtooth", vol * 0.5); tone(f * 1.006, at, dur, "sawtooth", vol * 0.5); tone(f / 2, at, dur, "triangle", vol * 0.6); }
+const SND = {
+  tick(n) {                                   // bois sec, puis trois notes qui montent pour 3-2-1
+    if (!audio()) return;
+    if (n > 3) { tone(900, 0, 0.06, "square", 0.12); burst(0, 0.04, 0.25, "bandpass", 1800, 4); }
+    else tone([784, 659, 523][n - 1], 0, 0.28, "triangle", 0.45);
+  },
+  shutter() {                                 // clic-clac d'obturateur
+    if (!audio()) return;
+    burst(0, 0.035, 0.9, "highpass", 2500); tone(180, 0, 0.07, "square", 0.25, 60);
+    burst(0.075, 0.06, 0.7, "bandpass", 1400, 2); tone(120, 0.075, 0.08, "square", 0.2, 50);
+  },
+  jingle() {                                  // petite ritournelle d'accordéon
+    if (!audio()) return;
+    const seq = [[523, 0], [659, 0.13], [784, 0.26], [1047, 0.39], [784, 0.52], [1047, 0.65]];
+    seq.forEach(([f, t], i) => accordion(f, t, i === seq.length - 1 ? 0.55 : 0.14, 0.22));
+    accordion(659, 0.65, 0.55, 0.14); accordion(784, 0.65, 0.55, 0.14);
+  },
+  bell() {                                    // cloche de vache
+    if (!audio()) return;
+    [0, 0.28].forEach(t => { tone(545, t, 0.35, "square", 0.16); tone(815, t, 0.35, "square", 0.12); burst(t, 0.02, 0.3, "bandpass", 2600, 3); });
+  }
+};
+function fire() {                              // crépitement de feu en boucle
+  try {
+    if (fireSrc) { fireSrc.stop(); fireSrc = null; }
+    if (!S.fire || !audio()) return;
+    const sr = AC.sampleRate, len = sr * 6, buf = AC.createBuffer(1, len, sr), d = buf.getChannelData(0);
+    let brown = 0;
+    for (let i = 0; i < len; i++) { brown = (brown + (Math.random() * 2 - 1) * 0.02) / 1.02; d[i] = brown * 1.6; }   // souffle grave
+    for (let k = 0; k < 150; k++) {                                                                                 // craquements
+      const p = Math.floor(Math.random() * (len - 2000)), a = 0.15 + Math.random() * 0.6, l = 60 + Math.random() * 500;
+      for (let i = 0; i < l; i++) d[p + i] += (Math.random() * 2 - 1) * a * Math.exp(-i / (l / 5));
+    }
+    const fade = sr * 0.05; for (let i = 0; i < fade; i++) { d[i] *= i / fade; d[len - 1 - i] *= i / fade; }
+    fireSrc = AC.createBufferSource(); fireSrc.buffer = buf; fireSrc.loop = true;
+    fireGain = AC.createGain(); fireGain.gain.value = 0.35;
+    fireSrc.connect(fireGain); fireGain.connect(master); fireSrc.start();
+  } catch (e) {}
+}
+function say(t) {
+  if (!S.sound || !S.voice || !window.speechSynthesis) return;
+  try { const u = new SpeechSynthesisUtterance(t); u.lang = "fr-FR"; u.rate = 1.1; u.volume = S.vol / 100; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
+}
+
 // --- Caméra ---------------------------------------------------------------
 async function startCam(deviceId) {
   if (cam.srcObject) cam.srcObject.getTracks().forEach(t => t.stop());
@@ -445,6 +526,7 @@ async function begin() {
   try {
     try { await startCam(S.camId); } catch (e) { if (S.camId) { S.camId = ""; await startCam(""); } else throw e; }
     $("start").hidden = true;
+    SND.bell(); fire();
   } catch (e) {
     $("err").textContent = e && e.name === "NotAllowedError" ? "Accès à la caméra refusé. Autorisez la caméra pour cette page puis réessayez."
       : e && e.name === "NotFoundError" ? "Aucune caméra détectée." : "Impossible d'ouvrir la caméra (" + (e && e.name || e) + ").";
@@ -467,10 +549,18 @@ async function shoot() {
   if (busy || !running || !ready || !$("result").hidden) return;
   busy = true; $("btnShoot").disabled = true; $("panel").hidden = true;
   try {
-    for (let n = +S.delay; n > 0; n--) { $("count").textContent = n; await sleep(1000); }
+    audio();
+    for (let n = +S.delay; n > 0; n--) {
+      $("count").textContent = n; SND.tick(n);
+      if (n <= 3) say(String(n)); else if (n === +S.delay) say("Attention, on sourit !");
+      await sleep(1000);
+    }
     $("count").textContent = "";
     const o = cur, master = mk(o.W, o.H);
+    SND.shutter();
     busyShot = true; compose(master.getContext("2d"), o, o.W, o.H, true); busyShot = false;
+    setTimeout(() => { SND.jingle(); }, 350);
+    setTimeout(() => say("C'est dans la boîte !"), 1300);
     const fl = $("flash"); fl.classList.remove("on"); void fl.offsetWidth; fl.classList.add("on");
     const out = master;
     const blob = await new Promise(r => out.toBlob(r, "image/jpeg", 0.95));
@@ -519,7 +609,11 @@ bindSelect("selBg", "bg", rebuildBacks);
 $("colBg").value = S.bgColor;
 $("colBg").addEventListener("input", e => { S.bgColor = e.target.value; S.bg = "color"; $("selBg").value = "color"; save(); rebuildBacks(); }); bindSelect("selModel", "model", loadSeg);
 
-$("btnStart").onclick = begin;
+bindCheck("chkSound", "sound", () => { if (S.sound) fire(); else { if (fireSrc) { try { fireSrc.stop(); } catch (e) {} fireSrc = null; } if (window.speechSynthesis) speechSynthesis.cancel(); } });
+bindCheck("chkVoice", "voice"); bindCheck("chkFire", "fire", fire);
+bindRange("rngVol", "vol", "vVol", v => { if (master) master.gain.value = v / 100; return v + " %"; });
+$("btnTest").onclick = () => { if (!audio()) return; SND.tick(3); setTimeout(() => SND.tick(2), 500); setTimeout(() => SND.tick(1), 1000); setTimeout(() => SND.shutter(), 1500); setTimeout(() => SND.jingle(), 1900); setTimeout(() => say("C'est dans la boîte !"), 2800); };
+$("btnStart").onclick = () => { audio(); begin(); };
 $("btnShoot").onclick = shoot;
 $("btnAgain").onclick = again;
 $("btnSave").onclick = () => { stopBack(); download(); };
