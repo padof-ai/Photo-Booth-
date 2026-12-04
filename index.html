@@ -74,7 +74,7 @@
     <div id="status" title="Toucher pour réessayer"></div>
 
     <div id="start" class="overlay">
-      <h1>Photobooth « Raclette chez PAD »</h1>
+      <h1>Photobooth</h1>
       <p>Placez-vous devant l'appareil : vous apparaissez dans le chalet, devant le fond choisi. Téléphone à l'horizontale ou à la verticale, le cadre s'adapte. Bouton rouge pour lancer le compte à rebours.</p>
       <button id="btnStart" class="btn primary">Démarrer la caméra</button>
       <p id="err"></p>
@@ -110,6 +110,13 @@
       </select></label>
       <label class="f">Couleur au choix<input type="color" id="colBg" style="display:block;width:100%;height:42px;margin-top:6px;padding:0;border:1px solid var(--line);border-radius:8px;background:none"></label>
       <label class="f">Changer le paysage<input type="file" id="fileBg" accept="image/*" style="margin-top:6px;width:100%"></label>
+
+      <h3>Cadres personnalisés</h3>
+      <label class="f">Cadre paysage<input type="file" id="fileFrL" accept="image/png,image/webp" style="margin-top:6px;width:100%"></label>
+      <label class="f">Cadre portrait<input type="file" id="fileFrP" accept="image/png,image/webp" style="margin-top:6px;width:100%"></label>
+      <div class="hint">Image PNG ou WebP dont le centre est transparent : les personnes apparaissent dans la zone transparente. Tailles idéales : 1800 × 1200 (paysage) et 1200 × 1800 (portrait). Vos cadres et votre paysage sont mémorisés sur cet appareil.</div>
+      <div class="hint" id="frameMsg" style="color:#ffd9a0;margin-top:6px"></div>
+      <button id="btnFrReset" class="btn" style="width:100%;margin-top:8px">Revenir aux cadres raclette</button>
 
       <h3>Détourage des personnes</h3>
       <label class="f">Méthode<select id="selMode">
@@ -212,6 +219,67 @@ async function buildFront(o) {
   const md = mx.getImageData(0, 0, o.W, o.H).data, fd = fx.getImageData(0, 0, o.W, o.H), d = fd.data;
   for (let i = 0; i < d.length; i += 4) d[i + 3] = md[i];      // blanc = cadre, noir = ouverture
   fx.putImageData(fd, 0, 0); o.front = f;
+}
+// --- Cadres personnalisés -------------------------------------------------------
+const DEF = { land: { hole: O.land.hole, bgRect: O.land.bgRect, anchor: O.land.anchor }, port: { hole: O.port.hole, bgRect: O.port.bgRect, anchor: O.port.anchor } };
+const custom = { land: false, port: false };
+function idb() { return new Promise((ok, ko) => { const r = indexedDB.open("boothPAD", 1); r.onupgradeneeded = () => r.result.createObjectStore("f"); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }); }
+async function idbSet(k, v) {
+  try { const d = await idb(); await new Promise((ok, ko) => { const t = d.transaction("f", "readwrite"), st = t.objectStore("f"); if (v == null) st.delete(k); else st.put(v, k); t.oncomplete = ok; t.onerror = () => ko(t.error); }); } catch (e) {}
+}
+async function idbGet(k) {
+  try { const d = await idb(); return await new Promise((ok, ko) => { const q = d.transaction("f").objectStore("f").get(k); q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error); }); } catch (e) { return null; }
+}
+// Cherche la zone transparente du cadre : renvoie l'ouverture principale et l'étendue de toute la transparence.
+function findHole(canvas) {
+  const k = 360 / Math.max(canvas.width, canvas.height), w = Math.round(canvas.width * k), h = Math.round(canvas.height * k), n = w * h;
+  const c = mk(w, h), x = c.getContext("2d"); x.drawImage(canvas, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data, lab = new Int32Array(n), st = new Int32Array(n);
+  let id = 0, best = null, ax0 = w, ay0 = h, ax1 = -1, ay1 = -1;
+  for (let s0 = 0; s0 < n; s0++) {
+    if (lab[s0] || d[s0 * 4 + 3] >= 128) continue;
+    id++; let top = 0, a = 0, x0 = w, y0 = h, x1 = -1, y1 = -1; st[top++] = s0; lab[s0] = id;
+    while (top) {
+      const p = st[--top], px = p % w, py = (p - px) / w; a++;
+      if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+      if (px > 0 && !lab[p - 1] && d[(p - 1) * 4 + 3] < 128) { lab[p - 1] = id; st[top++] = p - 1; }
+      if (px < w - 1 && !lab[p + 1] && d[(p + 1) * 4 + 3] < 128) { lab[p + 1] = id; st[top++] = p + 1; }
+      if (py > 0 && !lab[p - w] && d[(p - w) * 4 + 3] < 128) { lab[p - w] = id; st[top++] = p - w; }
+      if (py < h - 1 && !lab[p + w] && d[(p + w) * 4 + 3] < 128) { lab[p + w] = id; st[top++] = p + w; }
+    }
+    if (a >= n * 0.005) { if (x0 < ax0) ax0 = x0; if (y0 < ay0) ay0 = y0; if (x1 > ax1) ax1 = x1; if (y1 > ay1) ay1 = y1; }
+    if (!best || a > best.a) best = { a, x0, y0, x1, y1 };
+  }
+  if (!best || best.a < n * 0.03) return null;
+  return { hole: [best.x0 / w, best.y0 / h, (best.x1 + 1) / w, (best.y1 + 1) / h], all: [ax0 / w, ay0 / h, (ax1 + 1) / w, (ay1 + 1) / h] };
+}
+async function useCustomFrame(key, blob) {
+  const o = O[key], url = URL.createObjectURL(blob);
+  try {
+    const img = await loadImg(url), iw = img.naturalWidth, ih = img.naturalHeight;
+    const f = mk(o.W, o.H), fx = f.getContext("2d"), sc = Math.max(o.W / iw, o.H / ih);
+    fx.imageSmoothingQuality = "high"; fx.drawImage(img, (o.W - iw * sc) / 2, (o.H - ih * sc) / 2, iw * sc, ih * sc);   // remplit le format, rogne si besoin
+    const an = findHole(f); if (!an) throw new Error("opaque");
+    o.front = f; o.hole = an.hole; o.bgRect = an.all; o.anchor = [0.5, key === "land" ? 0.3 : 0.5]; custom[key] = true;
+    if (backImg) buildBack(o);
+  } finally { URL.revokeObjectURL(url); }
+}
+async function resetFrames() {
+  for (const key of ["land", "port"]) { const o = O[key]; Object.assign(o, DEF[key]); custom[key] = false; await buildFront(o); buildBack(o); idbSet("frame-" + key, null); }
+  $("fileFrL").value = ""; $("fileFrP").value = ""; $("frameMsg").textContent = "Cadres raclette rétablis."; applyOrient();
+}
+async function pickFrame(key, input) {
+  const f = input.files[0]; if (!f) return;
+  const nom = key === "land" ? "paysage" : "portrait";
+  try {
+    await useCustomFrame(key, f); idbSet("frame-" + key, f);
+    S.orient = key; $("selOrient").value = key; save(); applyOrient();
+    $("frameMsg").textContent = "Cadre " + nom + " remplacé par « " + f.name + " ».";
+  } catch (e) {
+    input.value = "";
+    $("frameMsg").textContent = e && e.message === "opaque" ? "« " + f.name + " » n'a pas de zone transparente assez grande : le cadre " + nom + " n'a pas été changé. Il faut un PNG ou WebP avec le centre transparent."
+      : "Impossible de lire « " + f.name + " » : le cadre " + nom + " n'a pas été changé.";
+  }
 }
 function buildBack(o) {
   const b = mk(o.W, o.H), x = b.getContext("2d");
@@ -632,7 +700,7 @@ async function shoot() {
     const out = master;
     const blob = await new Promise(r => out.toBlob(r, "image/jpeg", 0.95));
     if (lastUrl) URL.revokeObjectURL(lastUrl);
-    lastBlob = blob; lastUrl = URL.createObjectURL(blob); lastName = "raclette-PAD_" + stamp() + ".jpg";
+    lastBlob = blob; lastUrl = URL.createObjectURL(blob); lastName = (custom[o === O.port ? "port" : "land"] ? "photobooth_" : "raclette-PAD_") + stamp() + ".jpg";
     $("shot").src = lastUrl; $("printImg").src = lastUrl;
     $("pageStyle").textContent = o === O.port ? "@page { size: 10cm 15cm; margin:0; }" : "@page { size: 15cm 10cm; margin:0; }";
     $("result").hidden = false;
@@ -697,10 +765,13 @@ $("btnFull").onclick = () => { try { const d = document, e = d.documentElement; 
 if (!document.documentElement.requestFullscreen) $("btnFull").style.display = "none";
 $("status").onclick = () => { if (segFailed) { forceCpu = false; loadSeg(); } };
 $("selCam").onchange = async e => { S.camId = e.target.value; save(); try { await startCam(S.camId); } catch (err) {} };
+$("fileFrL").onchange = e => pickFrame("land", e.target);
+$("fileFrP").onchange = e => pickFrame("port", e.target);
+$("btnFrReset").onclick = async () => { await resetFrames(); try { backImg = await loadImg(A.back); idbSet("back", null); rebuildBacks(); } catch (e) {} };
 $("fileBg").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   const url = URL.createObjectURL(f);
-  try { backImg = await loadImg(url); S.bg = "photo"; $("selBg").value = "photo"; save(); rebuildBacks(); } catch (err) {} finally { URL.revokeObjectURL(url); }
+  try { backImg = await loadImg(url); S.bg = "photo"; $("selBg").value = "photo"; save(); rebuildBacks(); idbSet("back", f); } catch (err) {} finally { URL.revokeObjectURL(url); }
 };
 window.addEventListener("resize", applyOrient);
 window.addEventListener("orientationchange", () => setTimeout(applyOrient, 250));
@@ -714,6 +785,12 @@ document.addEventListener("keydown", e => {
   backImg = await loadImg(A.back);
   await Promise.all([buildFront(O.land), buildFront(O.port)]);
   buildBack(O.land); buildBack(O.port);
+  // Cadres et paysage personnalisés mémorisés sur cet appareil
+  try {
+    const b = await idbGet("back"); if (b) { const u = URL.createObjectURL(b); try { backImg = await loadImg(u); buildBack(O.land); buildBack(O.port); } catch (e) {} finally { URL.revokeObjectURL(u); } }
+    for (const key of ["land", "port"]) { const f = await idbGet("frame-" + key); if (f) { try { await useCustomFrame(key, f); } catch (e) {} } }
+    if (custom.land || custom.port) $("frameMsg").textContent = "Cadre personnalisé actif : " + [custom.land ? "paysage" : "", custom.port ? "portrait" : ""].filter(Boolean).join(" et ") + ".";
+  } catch (e) {}
   ready = true; applyOrient(); loop();
   loadSeg();
 })();
