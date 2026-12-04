@@ -129,6 +129,8 @@
 
       <h3>Caméra</h3>
       <label class="f">Caméra<select id="selCam"></select></label>
+      <div class="hint" id="camInfo"></div>
+      <label class="f" id="lumRow">Luminosité des personnes <span class="v" id="vLum"></span><input type="range" id="rngLum" min="-20" max="50" value="0"></label>
       <label class="c"><input type="checkbox" id="chkMirror" checked> Effet miroir (comme un selfie)</label>
       <label class="f">Taille des personnes <span class="v" id="vZoom"></span><input type="range" id="rngZoom" min="40" max="200" value="100"></label>
       <label class="f">Position verticale <span class="v" id="vOffY"></span><input type="range" id="rngOffY" min="-40" max="40" value="0"></label>
@@ -185,7 +187,7 @@ const view = $("view"), vctx = view.getContext("2d");
 const cam = $("cam");
 
 const S = { bg:"photo", bgColor:"#1d6fb8", orient:"auto", mode:"ai", model:"fine", edge:50, gpu:true, invert:false, mirror:true, zoom:100, offX:0, offY:0,
-            tol:40, soft:30, spill:true, delay:"5", sound:true, vol:80, voice:true, fire:true, autoSave:!IOS, autoBack:true, camId:"" };
+            tol:40, soft:30, spill:true, delay:"5", lum:0, sound:true, vol:80, voice:true, fire:true, autoSave:!IOS, autoBack:true, camId:"" };
 try { Object.assign(S, JSON.parse(localStorage.getItem("boothPAD3") || "{}")); } catch(e) {}
 const save = () => { try { localStorage.setItem("boothPAD3", JSON.stringify(S)); } catch(e) {} };
 
@@ -241,6 +243,8 @@ function videoRect(o, w, h, sw, sh) {
   const cx = hx + hw / 2 + S.offX / 100 * w, cy = hy + hh / 2 + S.offY / 100 * h;
   return { x: cx - dw / 2, y: cy - dh / 2, w: dw, h: dh };
 }
+function lumOn(x) { if (HAS_FILTER && S.lum) x.filter = "brightness(" + (1 + S.lum / 100) + ") contrast(" + (1 + S.lum / 300) + ")"; }
+function lumOff(x) { if (HAS_FILTER) x.filter = "none"; }
 function place(x, src, r, w) {
   if (S.mirror) { x.setTransform(-1, 0, 0, 1, w, 0); x.drawImage(src, w - r.x - r.w, r.y, r.w, r.h); }
   else { x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(src, r.x, r.y, r.w, r.h); }
@@ -355,11 +359,75 @@ function runSeg(src, sw, sh) {
       // Plusieurs masques : le premier est l'arrière-plan. Un seul masque : c'est la personne.
       const flip = (cm.length >= 2 || singleIsBg) !== !!S.invert;
       if (flip) for (let i = 0; i < a.length; i++) rawMask[i] = 1 - a[i]; else rawMask.set(a);
+      cleanMask();
     });
     segErrors = 0;
   } catch (e) {
     if (++segErrors > 5) { if (S.gpu && !forceCpu) { forceCpu = true; loadSeg(); } else { segFailed = true; seg = null; setStatus("Détourage automatique en erreur : la caméra s'affiche sans détourage. Toucher pour réessayer."); setInfo("État : erreur."); } }
   }
+}
+let labBuf = null, stackBuf = null;
+// Supprime les petits morceaux isolés et rebouche les trous à l'intérieur des personnes.
+function cleanMask() {
+  const w = mW, h = mH, n = w * h; if (!n || n > 400000) return;
+  if (!labBuf || labBuf.length !== n) { labBuf = new Int32Array(n); stackBuf = new Int32Array(n); }
+  const lab = labBuf, st = stackBuf, m = rawMask; lab.fill(0);
+  const area = [0], isFg = [false], edge = [false]; let id = 0, maxFg = 0;
+  for (let s0 = 0; s0 < n; s0++) {
+    if (lab[s0]) continue;
+    const v = m[s0] >= 0.5; id++; let a = 0, top = 0, tb = false; st[top++] = s0; lab[s0] = id;
+    while (top) {
+      const p = st[--top], x = p % w, y = (p - x) / w; a++;
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) tb = true;
+      if (x > 0 && !lab[p - 1] && (m[p - 1] >= 0.5) === v) { lab[p - 1] = id; st[top++] = p - 1; }
+      if (x < w - 1 && !lab[p + 1] && (m[p + 1] >= 0.5) === v) { lab[p + 1] = id; st[top++] = p + 1; }
+      if (y > 0 && !lab[p - w] && (m[p - w] >= 0.5) === v) { lab[p - w] = id; st[top++] = p - w; }
+      if (y < h - 1 && !lab[p + w] && (m[p + w] >= 0.5) === v) { lab[p + w] = id; st[top++] = p + w; }
+    }
+    area[id] = a; isFg[id] = v; edge[id] = tb; if (v && a > maxFg) maxFg = a;
+  }
+  const minFg = maxFg * 0.05, maxHole = n * 0.02;
+  for (let i = 0; i < n; i++) {
+    const k = lab[i];
+    if (isFg[k]) { if (area[k] < minFg) m[i] = 0; }
+    else if (!edge[k] && area[k] < maxHole) m[i] = 1;
+  }
+}
+function boxF(src, dst, tmp, w, h, r) {        // moyenne glissante (horizontale puis verticale)
+  for (let y = 0; y < h; y++) {
+    const o = y * w; let s = 0; for (let x = 0; x <= r && x < w; x++) s += src[o + x];
+    for (let x = 0; x < w; x++) { const lo = x - r, hi = x + r; tmp[o + x] = s / ((hi < w ? hi : w - 1) - (lo > 0 ? lo : 0) + 1); if (lo >= 0) s -= src[o + lo]; if (hi + 1 < w) s += src[o + hi + 1]; }
+  }
+  for (let x = 0; x < w; x++) {
+    let s = 0; for (let y = 0; y <= r && y < h; y++) s += tmp[y * w + x];
+    for (let y = 0; y < h; y++) { const lo = y - r, hi = y + r; dst[y * w + x] = s / ((hi < h ? hi : h - 1) - (lo > 0 ? lo : 0) + 1); if (lo >= 0) s -= tmp[lo * w + x]; if (hi + 1 < h) s += tmp[(hi + 1) * w + x]; }
+  }
+}
+// Pour la photo finale : recale le contour du masque (basse définition) sur les vrais bords de l'image
+// (filtre guidé), puis durcit la transition pour supprimer la semi-transparence.
+function refineMask(src, vw, vh) {
+  const gw = Math.min(960, vw), gh = Math.max(2, Math.round(vh * gw / vw)), n = gw * gh;
+  const gc = getC(gw, gh, "g"); gc.x.setTransform(1, 0, 0, 1, 0, 0); gc.x.globalCompositeOperation = "source-over"; gc.x.drawImage(src, 0, 0, gw, gh);
+  const gd = gc.x.getImageData(0, 0, gw, gh).data;
+  buildMask(null);
+  const mc = getC(gw, gh, "m"), mx = mc.x; mx.setTransform(1, 0, 0, 1, 0, 0); mx.globalCompositeOperation = "source-over"; mx.clearRect(0, 0, gw, gh);
+  mx.imageSmoothingEnabled = true; mx.imageSmoothingQuality = "high"; mx.drawImage(maskC, 0, 0, gw, gh);
+  const mi = mx.getImageData(0, 0, gw, gh), md = mi.data;
+  const F = () => new Float32Array(n), I = F(), P = F(), mI = F(), mP = F(), cII = F(), cIP = F(), T = F(), U = F();
+  for (let i = 0, j = 0; i < n; i++, j += 4) { I[i] = (0.299 * gd[j] + 0.587 * gd[j + 1] + 0.114 * gd[j + 2]) / 255; P[i] = md[j + 3] / 255; }
+  const r = Math.max(4, Math.round(gw / 64)), eps = 0.004;
+  boxF(I, mI, T, gw, gh, r); boxF(P, mP, T, gw, gh, r);
+  for (let i = 0; i < n; i++) U[i] = I[i] * I[i]; boxF(U, cII, T, gw, gh, r);
+  for (let i = 0; i < n; i++) U[i] = I[i] * P[i]; boxF(U, cIP, T, gw, gh, r);
+  for (let i = 0; i < n; i++) { const a = (cIP[i] - mI[i] * mP[i]) / (cII[i] - mI[i] * mI[i] + eps); cII[i] = a; cIP[i] = mP[i] - a * mI[i]; }
+  boxF(cII, mI, T, gw, gh, r); boxF(cIP, mP, T, gw, gh, r);
+  const c = S.edge / 100, soft = 0.12, lo = c - soft, inv = 1 / (2 * soft);
+  for (let i = 0, j = 0; i < n; i++, j += 4) {
+    let t = (mI[i] * I[i] + mP[i] - lo) * inv; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    md[j] = md[j + 1] = md[j + 2] = 0; md[j + 3] = t * t * (3 - 2 * t) * 255;
+  }
+  mx.putImageData(mi, 0, 0);
+  return mc.c;
 }
 function buildMask(soft) {       // soft = null : probabilité brute dans l'alpha
   if (maskC.width !== mW || maskC.height !== mH || !maskImg) { maskC.width = mW; maskC.height = mH; maskImg = maskX.createImageData(mW, mH); }
@@ -383,19 +451,10 @@ function personAI(o, w, h, hi) {
   if (!rawMask) return null;
   const k = getC(w, h, "p"), x = k.x, r = videoRect(o, w, h, vw, vh);
   x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, w, h);
-  place(x, src, r, w);
-  x.imageSmoothingEnabled = true;
-  if (!hi) { buildMask(0.18); x.globalCompositeOperation = "destination-in"; place(x, maskC, r, w); }
-  else {
-    buildMask(null);
-    const R = getC(w, h, "r"), rx = R.x;
-    rx.setTransform(1, 0, 0, 1, 0, 0); rx.clearRect(0, 0, w, h); rx.imageSmoothingEnabled = true; rx.imageSmoothingQuality = "high";
-    place(rx, maskC, r, w);
-    const im = rx.getImageData(0, 0, w, h), d = im.data, c = S.edge / 100, soft = 0.10, lo = c - soft, inv = 1 / (2 * soft);
-    for (let i = 3, n = d.length; i < n; i += 4) { let t = (d[i] / 255 - lo) * inv; t = t < 0 ? 0 : t > 1 ? 1 : t; d[i] = t * t * (3 - 2 * t) * 255; }
-    rx.putImageData(im, 0, 0);
-    x.globalCompositeOperation = "destination-in"; x.drawImage(R.c, 0, 0);
-  }
+  lumOn(x); place(x, src, r, w); lumOff(x);
+  x.imageSmoothingEnabled = true; x.globalCompositeOperation = "destination-in";
+  if (!hi) { buildMask(0.12); place(x, maskC, r, w); }
+  else { x.imageSmoothingQuality = "high"; place(x, refineMask(src, vw, vh), r, w); }
   x.globalCompositeOperation = "source-over";
   return k.c;
 }
@@ -422,7 +481,7 @@ function personRaw(o, w, h) {
   const vw = cam.videoWidth, vh = cam.videoHeight; if (!vw) return null;
   const k = getC(w, h, "p"), x = k.x;
   x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, w, h);
-  place(x, cam, videoRect(o, w, h, vw, vh), w);
+  lumOn(x); place(x, cam, videoRect(o, w, h, vw, vh), w); lumOff(x);
   return k.c;
 }
 function compose(ctx, o, w, h, hi) {
@@ -520,6 +579,7 @@ async function startCam(deviceId) {
   const stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
   cam.srcObject = stream; await cam.play();
   running = true; $("btnShoot").disabled = false;
+  $("camInfo").textContent = "Image reçue de la caméra : " + cam.videoWidth + " × " + cam.videoHeight + " pixels.";
   const cur0 = stream.getVideoTracks()[0].getSettings().deviceId || "";
   const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
   const sel = $("selCam"); sel.innerHTML = "";
@@ -604,6 +664,9 @@ const pct = v => (v > 0 ? "+" : "") + v + " %";
 bindRange("rngZoom", "zoom", "vZoom", v => v + " %");
 bindRange("rngOffY", "offY", "vOffY", pct); bindRange("rngOffX", "offX", "vOffX", pct);
 bindRange("rngEdge", "edge", "vEdge", v => v);
+bindRange("rngLum", "lum", "vLum", pct);
+const HAS_FILTER = typeof vctx.filter === "string";
+if (!HAS_FILTER) $("lumRow").style.display = "none";
 bindRange("rngTol", "tol", "vTol", v => v); bindRange("rngSoft", "soft", "vSoft", v => v);
 bindCheck("chkMirror", "mirror"); bindCheck("chkSpill", "spill"); bindCheck("chkInvert", "invert");
 bindCheck("chkGpu", "gpu", () => { forceCpu = false; loadSeg(); });
