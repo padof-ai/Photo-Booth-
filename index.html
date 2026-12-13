@@ -547,30 +547,34 @@ function runSeg(src, sw, sh) {
   }
 }
 let labBuf = null, stackBuf = null;
-// Supprime les petits morceaux isolés et rebouche les trous à l'intérieur des personnes.
+// Supprime les petits morceaux isolés et rebouche les trous à l'intérieur des personnes,
+// mais seulement là où le modèle hésite : un vrai fond entouré (entre des doigts en cœur,
+// entre deux têtes collées) reste transparent.
 function cleanMask() {
   const w = mW, h = mH, n = w * h; if (!n || n > 400000) return;
   if (!labBuf || labBuf.length !== n) { labBuf = new Int32Array(n); stackBuf = new Int32Array(n); }
   const lab = labBuf, st = stackBuf, m = rawMask; lab.fill(0);
-  const area = [0], isFg = [false], edge = [false]; let id = 0, maxFg = 0;
+  const area = [0], isFg = [false], edge = [false], psum = [0]; let id = 0, maxFg = 0;
   for (let s0 = 0; s0 < n; s0++) {
     if (lab[s0]) continue;
-    const v = m[s0] >= 0.5; id++; let a = 0, top = 0, tb = false; st[top++] = s0; lab[s0] = id;
+    const v = m[s0] >= 0.5; id++; let a = 0, top = 0, tb = false, ps = 0; st[top++] = s0; lab[s0] = id;
     while (top) {
-      const p = st[--top], x = p % w, y = (p - x) / w; a++;
+      const p = st[--top], x = p % w, y = (p - x) / w; a++; ps += m[p];
       if (x === 0 || y === 0 || x === w - 1 || y === h - 1) tb = true;
       if (x > 0 && !lab[p - 1] && (m[p - 1] >= 0.5) === v) { lab[p - 1] = id; st[top++] = p - 1; }
       if (x < w - 1 && !lab[p + 1] && (m[p + 1] >= 0.5) === v) { lab[p + 1] = id; st[top++] = p + 1; }
       if (y > 0 && !lab[p - w] && (m[p - w] >= 0.5) === v) { lab[p - w] = id; st[top++] = p - w; }
       if (y < h - 1 && !lab[p + w] && (m[p + w] >= 0.5) === v) { lab[p + w] = id; st[top++] = p + w; }
     }
-    area[id] = a; isFg[id] = v; edge[id] = tb; if (v && a > maxFg) maxFg = a;
+    area[id] = a; isFg[id] = v; edge[id] = tb; psum[id] = ps; if (v && a > maxFg) maxFg = a;
   }
-  const minFg = maxFg * 0.05, maxHole = n * 0.02;
+  const minFg = maxFg * 0.05, maxHole = n * 0.02, tiny = n * 0.0004;
+  const fill = [];
+  for (let k = 1; k <= id; k++) fill[k] = !isFg[k] && !edge[k] && (area[k] < tiny || (area[k] < maxHole && psum[k] / area[k] >= 0.22));
   for (let i = 0; i < n; i++) {
     const k = lab[i];
     if (isFg[k]) { if (area[k] < minFg) m[i] = 0; }
-    else if (!edge[k] && area[k] < maxHole) m[i] = 1;
+    else if (fill[k]) m[i] = 1;
   }
 }
 function boxF(src, dst, tmp, w, h, r) {        // moyenne glissante (horizontale puis verticale)
