@@ -103,18 +103,21 @@
         <option value="port">Portrait</option>
       </select></label>
       <label class="f">Fond derrière les personnes<select id="selBg">
-        <option value="photo">Paysage de montagne</option>
+        <option value="photo">Image de fond</option>
         <option value="black">Noir</option>
         <option value="white">Blanc</option>
         <option value="color">Couleur au choix</option>
       </select></label>
       <label class="f">Couleur au choix<input type="color" id="colBg" style="display:block;width:100%;height:42px;margin-top:6px;padding:0;border:1px solid var(--line);border-radius:8px;background:none"></label>
-      <label class="f">Changer le paysage<input type="file" id="fileBg" accept="image/*" style="margin-top:6px;width:100%"></label>
+      <label class="f">Image de fond — format paysage<input type="file" id="fileBgL" accept="image/*" style="margin-top:6px;width:100%"></label>
+      <label class="f">Image de fond — format portrait<input type="file" id="fileBgP" accept="image/*" style="margin-top:6px;width:100%"></label>
+      <div class="hint" id="bgMsg"></div>
+      <button id="btnBgReset" class="btn" style="width:100%;margin-top:8px">Remettre la montagne d'origine</button>
 
       <h3>Cadres personnalisés</h3>
       <label class="f">Cadre paysage<input type="file" id="fileFrL" accept="image/png,image/webp" style="margin-top:6px;width:100%"></label>
       <label class="f">Cadre portrait<input type="file" id="fileFrP" accept="image/png,image/webp" style="margin-top:6px;width:100%"></label>
-      <div class="hint">Image PNG ou WebP dont le centre est transparent : les personnes apparaissent dans la zone transparente. Tailles idéales : 1800 × 1200 (paysage) et 1200 × 1800 (portrait). Vos cadres et votre paysage sont mémorisés sur cet appareil.</div>
+      <div class="hint">Image PNG ou WebP dont le centre est transparent : les personnes apparaissent dans la zone transparente. Tailles idéales : 1800 × 1200 (paysage) et 1200 × 1800 (portrait). Vos cadres, images de fond et musiques sont mémorisés sur cet appareil.</div>
       <div class="hint" id="frameMsg" style="color:#ffd9a0;margin-top:6px"></div>
       <button id="btnFrReset" class="btn" style="width:100%;margin-top:8px">Revenir aux cadres raclette</button>
 
@@ -154,6 +157,18 @@
       <label class="c"><input type="checkbox" id="chkVoice"> Voix qui annonce le décompte</label>
       <label class="c"><input type="checkbox" id="chkFire"> Ambiance feu de cheminée en fond</label>
       <button id="btnTest" class="btn" style="width:100%">Tester les sons</button>
+
+      <h3>Musique de fond</h3>
+      <label class="f">Choisir un ou plusieurs morceaux (MP3…)<input type="file" id="fileMusic" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg" multiple style="margin-top:6px;width:100%"></label>
+      <div class="hint" id="musicInfo">Aucun morceau choisi.</div>
+      <label class="c"><input type="checkbox" id="chkMusic"> Lancer la musique au démarrage de la caméra</label>
+      <label class="f">Volume de la musique <span class="v" id="vMusVol"></span><input type="range" id="rngMusVol" min="0" max="100" value="50"></label>
+      <label class="c"><input type="checkbox" id="chkDuck"> Baisser la musique pendant le décompte</label>
+      <div class="row" style="justify-content:stretch">
+        <button id="btnMusPlay" class="btn" style="flex:1">▶ Lecture</button>
+        <button id="btnMusNext" class="btn" style="flex:1">⏭ Suivant</button>
+      </div>
+      <button id="btnMusClear" class="btn" style="width:100%;margin-top:8px">Retirer la musique</button>
       <div class="hint" style="margin-top:8px">Sur iPhone, désactivez le mode silencieux (bouton sur le côté) et montez le volume.</div>
 
       <h3>Photo</h3>
@@ -194,7 +209,7 @@ const view = $("view"), vctx = view.getContext("2d");
 const cam = $("cam");
 
 const S = { bg:"photo", bgColor:"#1d6fb8", orient:"auto", mode:"ai", model:"fine", edge:50, gpu:true, invert:false, mirror:true, zoom:100, offX:0, offY:0,
-            tol:40, soft:30, spill:true, delay:"5", lum:0, sound:true, vol:80, voice:true, fire:true, autoSave:!IOS, autoBack:true, camId:"" };
+            tol:40, soft:30, spill:true, delay:"5", lum:0, music:true, musVol:50, duck:true, sound:true, vol:80, voice:true, fire:true, autoSave:!IOS, autoBack:true, camId:"" };
 try { Object.assign(S, JSON.parse(localStorage.getItem("boothPAD3") || "{}")); } catch(e) {}
 const save = () => { try { localStorage.setItem("boothPAD3", JSON.stringify(S)); } catch(e) {} };
 
@@ -288,11 +303,12 @@ function buildBack(o) {
   if (S.bg !== "photo") return;
   const q = o.bgRect || o.hole;
   const m = 6, hx = q[0] * o.W - m, hy = q[1] * o.H - m, hw = (q[2] - q[0]) * o.W + 2 * m, hh = (q[3] - q[1]) * o.H + 2 * m;
-  const iw = backImg.naturalWidth || backImg.width, ih = backImg.naturalHeight || backImg.height;
+  const im = o.bimg || backImg;
+  const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
   const s = Math.max(hw / iw, hh / ih), dw = iw * s, dh = ih * s;
   x.imageSmoothingQuality = "high";
   x.save(); x.beginPath(); x.rect(hx, hy, hw, hh); x.clip();
-  x.drawImage(backImg, hx - (dw - hw) * o.anchor[0], hy - (dh - hh) * o.anchor[1], dw, dh);
+  x.drawImage(im, hx - (dw - hw) * o.anchor[0], hy - (dh - hh) * o.anchor[1], dw, dh);
   x.restore(); o.back = b;
 }
 function wantOrient() { return S.orient === "auto" ? (window.innerHeight > window.innerWidth ? "port" : "land") : S.orient; }
@@ -568,8 +584,7 @@ let busyShot = false;
 
 // --- Ambiance sonore (sons fabriqués par le navigateur, aucun fichier) -------
 let AC = null, master = null, noiseBuf = null, fireSrc = null, fireGain = null;
-function audio() {
-  if (!S.sound) return null;
+function ensureAC() {
   try {
     if (!AC) {
       const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
@@ -581,6 +596,49 @@ function audio() {
     if (AC.state === "suspended") AC.resume();
     return AC;
   } catch (e) { return null; }
+}
+function audio() { return S.sound ? ensureAC() : null; }
+
+// --- Musique de fond (morceaux choisis par l'utilisateur, gardés sur l'appareil) --
+const musEl = new Audio(); musEl.preload = "auto"; musEl.setAttribute("playsinline", "");
+let tracks = [], trackIdx = 0, musUrl = null, musGain = null, musRouted = false, duckLevel = 1;
+function musRoute() {                         // passe par Web Audio pour que le volume marche aussi sur iPhone
+  if (musRouted) return true;
+  const ac = ensureAC(); if (!ac) return false;
+  try { const src = ac.createMediaElementSource(musEl); musGain = ac.createGain(); src.connect(musGain); musGain.connect(ac.destination); musRouted = true; musLevel(); return true; }
+  catch (e) { return false; }
+}
+function musLevel(ramp) {
+  const v = (S.musVol / 100) * duckLevel;
+  if (musGain) { const t = AC.currentTime; musGain.gain.cancelScheduledValues(t); musGain.gain.setValueAtTime(musGain.gain.value, t); musGain.gain.linearRampToValueAtTime(v, t + (ramp || 0.05)); }
+  else { try { musEl.volume = Math.min(1, v); } catch (e) {} }
+}
+function duck(on) { if (!S.duck) on = false; duckLevel = on ? 0.25 : 1; musLevel(on ? 0.3 : 1.2); }
+function musShow() {
+  const b = $("btnMusPlay"); b.textContent = musEl.paused ? "▶ Lecture" : "⏸ Pause";
+  b.disabled = $("btnMusNext").disabled = !tracks.length; $("btnMusNext").style.display = tracks.length > 1 ? "" : "none";
+  $("musicInfo").textContent = !tracks.length ? "Aucun morceau choisi."
+    : (tracks.length > 1 ? tracks.length + " morceaux, en boucle. " : "Morceau en boucle : ") + (musEl.paused ? "« " : "En cours : « ") + tracks[trackIdx].name + " ».";
+}
+function musLoad(i) {
+  if (!tracks.length) return;
+  trackIdx = (i + tracks.length) % tracks.length;
+  if (musUrl) URL.revokeObjectURL(musUrl);
+  musUrl = URL.createObjectURL(tracks[trackIdx].blob); musEl.src = musUrl; musEl.loop = tracks.length === 1;
+}
+async function musPlay() {
+  if (!tracks.length) return;
+  musRoute(); if (!musEl.src) musLoad(trackIdx);
+  try { await musEl.play(); } catch (e) { $("musicInfo").textContent = "Lecture refusée par le navigateur : touchez « Lecture »."; return; }
+  musShow();
+}
+function musPause() { musEl.pause(); musShow(); }
+musEl.addEventListener("ended", () => { if (tracks.length > 1) { musLoad(trackIdx + 1); musPlay(); } });
+musEl.addEventListener("error", () => { if (tracks.length) $("musicInfo").textContent = "« " + tracks[trackIdx].name + " » ne peut pas être lu par ce navigateur."; });
+musEl.addEventListener("play", musShow); musEl.addEventListener("pause", musShow);
+async function initMusic() {
+  try { const t = await idbGet("music"); if (Array.isArray(t) && t.length) { tracks = t; musLoad(0); } } catch (e) {}
+  musShow();
 }
 function tone(f, at, dur, type, vol, f2) {
   const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + at;
@@ -684,7 +742,7 @@ async function shoot() {
   if (busy || !running || !ready || !$("result").hidden) return;
   busy = true; $("btnShoot").disabled = true; $("panel").hidden = true;
   try {
-    audio();
+    audio(); if (!musEl.paused) duck(true);
     for (let n = +S.delay; n > 0; n--) {
       $("count").textContent = n; SND.tick(n);
       if (n <= 3) say(String(n)); else if (n === +S.delay) say("Attention, on sourit !");
@@ -696,6 +754,7 @@ async function shoot() {
     busyShot = true; compose(master.getContext("2d"), o, o.W, o.H, true); busyShot = false;
     setTimeout(() => { SND.jingle(); }, 350);
     setTimeout(() => say("C'est dans la boîte !"), 1300);
+    setTimeout(() => duck(false), 2600);
     const fl = $("flash"); fl.classList.remove("on"); void fl.offsetWidth; fl.classList.add("on");
     const out = master;
     const blob = await new Promise(r => out.toBlob(r, "image/jpeg", 0.95));
@@ -753,7 +812,19 @@ bindCheck("chkSound", "sound", () => { if (S.sound) fire(); else { if (fireSrc) 
 bindCheck("chkVoice", "voice"); bindCheck("chkFire", "fire", fire);
 bindRange("rngVol", "vol", "vVol", v => { if (master) master.gain.value = v / 100; return v + " %"; });
 $("btnTest").onclick = () => { if (!audio()) return; SND.tick(3); setTimeout(() => SND.tick(2), 500); setTimeout(() => SND.tick(1), 1000); setTimeout(() => SND.shutter(), 1500); setTimeout(() => SND.jingle(), 1900); setTimeout(() => say("C'est dans la boîte !"), 2800); };
-$("btnStart").onclick = () => { audio(); begin(); };
+$("btnStart").onclick = () => { audio(); if (S.music && tracks.length) musPlay(); begin(); };
+bindCheck("chkMusic", "music"); bindCheck("chkDuck", "duck");
+bindRange("rngMusVol", "musVol", "vMusVol", v => { musLevel(); return v + " %"; });
+$("fileMusic").onchange = async e => {
+  const fs = Array.from(e.target.files || []); e.target.value = ""; if (!fs.length) return;
+  const was = !musEl.paused || !$("start").hidden;
+  musEl.pause(); tracks = fs.map(f => ({ name: f.name.replace(/\.[^.]+$/, ""), blob: f }));
+  musLoad(0); idbSet("music", tracks); musShow();
+  if (was) musPlay();
+};
+$("btnMusPlay").onclick = () => { musEl.paused ? musPlay() : musPause(); };
+$("btnMusNext").onclick = () => { const p = !musEl.paused; musLoad(trackIdx + 1); p ? musPlay() : musShow(); };
+$("btnMusClear").onclick = () => { musEl.pause(); musEl.removeAttribute("src"); musEl.load(); if (musUrl) URL.revokeObjectURL(musUrl); musUrl = null; tracks = []; idbSet("music", null); musShow(); };
 $("btnShoot").onclick = shoot;
 $("btnAgain").onclick = again;
 $("btnSave").onclick = () => { stopBack(); download(); };
@@ -767,12 +838,28 @@ $("status").onclick = () => { if (segFailed) { forceCpu = false; loadSeg(); } };
 $("selCam").onchange = async e => { S.camId = e.target.value; save(); try { await startCam(S.camId); } catch (err) {} };
 $("fileFrL").onchange = e => pickFrame("land", e.target);
 $("fileFrP").onchange = e => pickFrame("port", e.target);
-$("btnFrReset").onclick = async () => { await resetFrames(); try { backImg = await loadImg(A.back); idbSet("back", null); rebuildBacks(); } catch (e) {} };
-$("fileBg").onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
-  const url = URL.createObjectURL(f);
-  try { backImg = await loadImg(url); S.bg = "photo"; $("selBg").value = "photo"; save(); rebuildBacks(); idbSet("back", f); } catch (err) {} finally { URL.revokeObjectURL(url); }
-};
+$("btnFrReset").onclick = async () => { await resetFrames(); resetBacks(); };
+async function blobImg(b) { const u = URL.createObjectURL(b); try { return await loadImg(u); } finally { URL.revokeObjectURL(u); } }
+function bgStatus() {
+  const n = k => O[k].bimgName ? "« " + O[k].bimgName + " »" : "montagne d'origine";
+  $("bgMsg").textContent = "Paysage : " + n("land") + " — Portrait : " + n("port") + ".";
+}
+async function pickBack(key, input) {
+  const f = input.files[0]; if (!f) return;
+  try {
+    O[key].bimg = await blobImg(f); O[key].bimgName = f.name;
+    S.bg = "photo"; $("selBg").value = "photo"; save(); buildBack(O[key]); applyOrient();
+    idbSet("back-" + key, f); bgStatus();
+  } catch (err) { $("bgMsg").textContent = "Impossible de lire « " + f.name + " »."; }
+  input.value = "";
+}
+function resetBacks() {
+  for (const k of ["land", "port"]) { O[k].bimg = null; O[k].bimgName = ""; idbSet("back-" + k, null); }
+  idbSet("back", null); rebuildBacks(); bgStatus();
+}
+$("fileBgL").onchange = e => pickBack("land", e.target);
+$("fileBgP").onchange = e => pickBack("port", e.target);
+$("btnBgReset").onclick = resetBacks;
 window.addEventListener("resize", applyOrient);
 window.addEventListener("orientationchange", () => setTimeout(applyOrient, 250));
 document.addEventListener("keydown", e => {
@@ -787,12 +874,18 @@ document.addEventListener("keydown", e => {
   buildBack(O.land); buildBack(O.port);
   // Cadres et paysage personnalisés mémorisés sur cet appareil
   try {
-    const b = await idbGet("back"); if (b) { const u = URL.createObjectURL(b); try { backImg = await loadImg(u); buildBack(O.land); buildBack(O.port); } catch (e) {} finally { URL.revokeObjectURL(u); } }
+    const old = await idbGet("back");                    // ancienne version : une seule image pour les deux formats
+    for (const k of ["land", "port"]) {
+      const b = (await idbGet("back-" + k)) || old;
+      if (b) { try { O[k].bimg = await blobImg(b); O[k].bimgName = b.name || "image personnalisée"; buildBack(O[k]); } catch (e) {} }
+    }
     for (const key of ["land", "port"]) { const f = await idbGet("frame-" + key); if (f) { try { await useCustomFrame(key, f); } catch (e) {} } }
     if (custom.land || custom.port) $("frameMsg").textContent = "Cadre personnalisé actif : " + [custom.land ? "paysage" : "", custom.port ? "portrait" : ""].filter(Boolean).join(" et ") + ".";
   } catch (e) {}
+  bgStatus();
   ready = true; applyOrient(); loop();
   loadSeg();
+  initMusic();
 })();
 </script>
 </body>
