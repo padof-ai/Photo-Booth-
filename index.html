@@ -29,7 +29,7 @@
   .overlay h1 { margin:0; font-size:clamp(22px,4vw,40px); }
   .overlay p { margin:0; color:var(--muted); max-width:46ch; line-height:1.45; }
   #err { color:#ffb4a8; }
-  #shot { max-width:100%; max-height:calc(100% - 150px); border-radius:6px; box-shadow:0 6px 30px #000c; background:#fff; }
+  #shot, #shotVid { max-width:100%; max-height:calc(100% - 150px); border-radius:6px; box-shadow:0 6px 30px #000c; background:#fff; }
   .row { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; }
   .btn { background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:12px 20px; cursor:pointer; min-height:46px; }
   .btn:hover { border-color:var(--muted); }
@@ -41,7 +41,28 @@
   #btnShoot { width:74px; height:74px; border-radius:50%; border:5px solid var(--cream); background:var(--red); cursor:pointer; flex:none; }
   #btnShoot:active { transform:scale(.94); }
   #btnShoot:disabled { opacity:.4; cursor:default; }
-  .seg { display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; background:var(--panel); }
+  #tools { display:flex; gap:8px; overflow-x:auto; padding:6px 12px 0; align-items:center; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  #tools::-webkit-scrollbar { display:none; }
+  #tools > :first-child { margin-left:auto; } #tools > :last-child { margin-right:auto; }
+  .chip { flex:none; border-radius:999px; padding:9px 14px; font-size:14px; background:var(--panel); border:1px solid var(--line); cursor:pointer; white-space:nowrap; min-height:40px; }
+  .chip.on { background:var(--cream); color:#2a1a12; border-color:var(--cream); font-weight:600; }
+  .chip[hidden] { display:none; }
+  #tools .seg button { min-height:40px; padding:9px 12px; }
+  .seg button:disabled { opacity:.4; cursor:default; }
+  #counter { position:absolute; top:14px; left:14px; background:#000a; border:1px solid var(--line); border-radius:999px; padding:6px 12px; font-size:13px; z-index:3; pointer-events:none; }
+  #counter:empty, #handMsg:empty { display:none; }
+  #handMsg { position:absolute; bottom:14px; left:50%; transform:translateX(-50%); background:#000b; border:1px solid var(--line); border-radius:999px; padding:8px 16px; font-size:15px; z-index:3; pointer-events:none; }
+  #show { position:fixed; inset:0; background:#000; z-index:50; cursor:pointer; }
+  #show[hidden] { display:none; }
+  #show img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; opacity:0; transition:opacity 1.2s ease; }
+  #show img.on { opacity:1; }
+  #showCap { position:absolute; left:0; right:0; bottom:3vh; text-align:center; pointer-events:none; }
+  #showCap .big { font:700 clamp(30px,6vw,76px) "Dancing Script", "Segoe Script", cursive; color:#fff; text-shadow:0 4px 24px #000, 0 0 8px #000; }
+  #showCount { color:#f7e9d2; font-size:clamp(14px,2vw,22px); text-shadow:0 2px 10px #000; margin-top:4px; }
+  #msgBox { z-index:7; }
+  #inpMsg { width:min(520px,90vw); font-size:20px; padding:12px 16px; border-radius:12px; border:1px solid var(--line); background:#fff; color:#2a1a12; text-align:center; }
+  textarea#txtPoses { width:100%; margin-top:6px; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:9px; font:inherit; color:inherit; resize:vertical; }
+  .seg { border:1px solid var(--line); border-radius:999px; overflow:hidden; background:var(--panel); }
   .seg button { border:0; background:none; padding:11px 13px; font-size:14px; cursor:pointer; min-height:44px; }
   .seg button.on { background:var(--cream); color:#2a1a12; font-weight:600; }
   @media (max-width:520px) { .seg button { padding:10px 9px; font-size:13px; } #bar { gap:8px; padding:8px 10px 14px; } #btnGear { padding:10px 12px; } }
@@ -68,6 +89,8 @@
   }
 </style>
 <style id="pageStyle">@page { size: 15cm 10cm; margin:0; }</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
 </head>
 <body>
 <div id="app">
@@ -75,6 +98,8 @@
     <canvas id="view" width="900" height="600"></canvas>
     <div id="count"></div>
     <div id="seqMsg"></div>
+    <div id="counter"></div>
+    <div id="handMsg"></div>
     <div id="flash"></div>
     <div id="status" title="Toucher pour réessayer"></div>
 
@@ -87,6 +112,7 @@
 
     <div id="result" class="overlay" hidden>
       <img id="shot" alt="Photo prise">
+      <video id="shotVid" autoplay loop muted playsinline hidden></video>
       <div class="row">
         <button id="btnShare" class="btn primary" hidden>Enregistrer / Partager</button>
         <button id="btnSave" class="btn">Enregistrer</button>
@@ -94,6 +120,17 @@
         <button id="btnAgain" class="btn">Nouvelle photo</button>
       </div>
       <div id="auto"></div>
+    </div>
+
+    <div id="msgBox" class="overlay" hidden>
+      <h1>Votre message</h1>
+      <p>Un prénom, un petit mot… il sera écrit sur la photo.</p>
+      <input id="inpMsg" maxlength="40" placeholder="Joyeux Noël Mamie !" autocomplete="off">
+      <div class="row">
+        <button id="btnMsgOk" class="btn primary">Valider</button>
+        <button id="btnMsgDel" class="btn">Effacer</button>
+        <button id="btnMsgCancel" class="btn">Annuler</button>
+      </div>
     </div>
 
     <aside id="panel" hidden>
@@ -178,6 +215,29 @@
       <button id="btnMusClear" class="btn" style="width:100%;margin-top:8px">Retirer la musique</button>
       <div class="hint" style="margin-top:8px">Sur iPhone, désactivez le mode silencieux (bouton sur le côté) et montez le volume.</div>
 
+      <h3>Animations et jeux</h3>
+      <label class="c"><input type="checkbox" id="chkPoses"> Poses imposées en mode 4 photos</label>
+      <label class="c"><input type="checkbox" id="chkPosesAll"> Poses aussi pour les photos simples et les boomerangs</label>
+      <label class="f">Liste des poses (une par ligne)<textarea id="txtPoses" rows="7"></textarea></label>
+      <label class="f">Neige<select id="selSnowAmt"><option value="light">Légère</option><option value="mid">Moyenne</option><option value="heavy">Tempête de neige</option></select></label>
+      <label class="f">Filtre<select id="selFilter"><option value="none">Aucun</option><option value="bw">Noir et blanc</option><option value="sepia">Sépia « vieux chalet »</option><option value="warm">Coin du feu (chaud)</option></select></label>
+      <label class="f">Décors surprise (choisissez plusieurs images)<input type="file" id="fileDeck" accept="image/*" multiple style="margin-top:6px;width:100%"></label>
+      <div class="hint" id="deckInfo"></div>
+      <button id="btnDeckClear" class="btn" style="width:100%;margin-top:8px">Retirer les décors surprise</button>
+      <label class="c"><input type="checkbox" id="chkMsgClear"> Effacer le message après chaque photo</label>
+      <label class="c"><input type="checkbox" id="chkHand"> Déclencher en levant la main ouverte ✋</label>
+      <div class="hint" id="handInfo">Montrez la paume face à la caméra environ une seconde : le décompte démarre. Fonctionne aussi pour quitter le diaporama ou refaire une photo.</div>
+
+      <h3>Diaporama et compteur</h3>
+      <label class="f">Diaporama quand personne n'utilise l'appli<select id="selIdle"><option value="0">Désactivé</option><option value="30">Après 30 secondes</option><option value="60">Après 1 minute</option><option value="120">Après 2 minutes</option></select></label>
+      <div class="hint" id="galInfo"></div>
+      <div class="row" style="justify-content:stretch;margin-top:8px">
+        <button id="btnShow" class="btn" style="flex:1">Lancer le diaporama</button>
+        <button id="btnGalClear" class="btn" style="flex:1">Vider la galerie</button>
+      </div>
+      <label class="c"><input type="checkbox" id="chkCount"> Afficher le compteur de photos</label>
+      <button id="btnCountReset" class="btn" style="width:100%">Remettre le compteur à zéro</button>
+
       <h3>Photo</h3>
       <label class="f">Compte à rebours<select id="selDelay"><option value="3">3 secondes</option><option value="5">5 secondes</option><option value="10">10 secondes</option></select></label>
       <label class="f">Pause entre les photos (4 photos)<select id="selGap"><option value="2">2 secondes</option><option value="3">3 secondes</option><option value="5">5 secondes</option></select></label>
@@ -193,12 +253,20 @@
     </aside>
   </div>
 
+  <div id="tools">
+    <div class="seg" role="group" aria-label="Type de prise"><button id="mPhoto">📷 Photo</button><button id="mBoom">🔁 Boomerang</button></div>
+    <button class="chip" id="cFilter">🎨 Aucun filtre</button>
+    <button class="chip" id="cSnow">❄️ Neige</button>
+    <button class="chip" id="cSurprise" hidden>🎲 Décor surprise</button>
+    <button class="chip" id="cMsg">✏️ Message</button>
+  </div>
   <div id="bar">
     <div class="side"><button id="btnGear" class="btn">Réglages</button></div>
     <button id="btnShoot" aria-label="Prendre la photo" disabled></button>
     <div class="side right"><div class="seg" role="group" aria-label="Format de la photo"><button id="oLand">Paysage</button><button id="oPort">Portrait</button><button id="oQuad">4 photos</button></div></div>
   </div>
 </div>
+<div id="show" hidden><img id="showA" alt=""><img id="showB" alt=""><div id="showCap"><div class="big">Venez faire votre photo !</div><div id="showCount"></div></div></div>
 <video id="cam" playsinline muted></video>
 <img id="printImg" alt="">
 
@@ -224,7 +292,9 @@ const view = $("view"), vctx = view.getContext("2d");
 const cam = $("cam");
 
 const S = { bg:"photo", bgColor:"#1d6fb8", orient:"auto", mode:"ai", model:"fine", edge:50, gpu:true, invert:false, mirror:true, zoom:100, offX:0, offY:0,
-            tol:40, soft:30, spill:true, delay:"5", gap:"3", lum:0, music:true, musVol:50, duck:true, sound:true, vol:80, voice:true, fire:true, autoSave:!IOS, autoBack:true, camId:"" };
+            tol:40, soft:30, spill:true, delay:"5", gap:"3", lum:0, shotMode:"photo", filter:"none", snow:true, snowAmt:"mid", posesOn:true, posesAll:false,
+            poses:"Faites la grimace !\nUn bisou !\nL'air surpris !\nTous en cœur avec les mains !\nComme des stars de cinéma !\nOn grelotte, il fait trop froid !\nUn gros câlin !\nLe regard de tueur !\nÉclatez de rire !\nComme sur une carte de Noël !",
+            surprise:false, msg:"", msgClear:true, hand:false, idle:"60", showCount:true, music:true, musVol:50, duck:true, sound:true, vol:80, voice:true, fire:true, autoSave:!IOS, autoBack:true, camId:"" };
 try { Object.assign(S, JSON.parse(localStorage.getItem("boothPAD3") || "{}")); } catch(e) {}
 const save = () => { try { localStorage.setItem("boothPAD3", JSON.stringify(S)); } catch(e) {} };
 
@@ -356,8 +426,8 @@ function buildQuadBacks(o) {
   o.cellBacks = o.cells.map((c, i) => {
     const r = cellRect(o, i, o.W, o.H), b = mk(r.w, r.h), x = b.getContext("2d");
     x.fillStyle = bgColor(); x.fillRect(0, 0, r.w, r.h);
-    const im = O.land.bimg || backImg;
-    if (S.bg === "photo" && im) fillCover(x, im, 0, 0, r.w, r.h, o.anchor);
+    const sur = o.cellImgs && o.cellImgs[i], im = sur || O.land.bimg || backImg;
+    if ((S.bg === "photo" || sur) && im) fillCover(x, im, 0, 0, r.w, r.h, o.anchor);
     return b;
   });
   const b = mk(o.W, o.H), x = b.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, o.W, o.H); o.back = b;
@@ -367,10 +437,10 @@ function buildBack(o) {
   const b = mk(o.W, o.H), x = b.getContext("2d");
   const col = bgColor();
   x.fillStyle = col; x.fillRect(0, 0, o.W, o.H); o.back = b;
-  if (S.bg !== "photo") return;
+  if (S.bg !== "photo" && !o.surImg) return;
   const q = o.bgRect || o.hole;
   const m = 6, hx = q[0] * o.W - m, hy = q[1] * o.H - m, hw = (q[2] - q[0]) * o.W + 2 * m, hh = (q[3] - q[1]) * o.H + 2 * m;
-  const im = o.bimg || backImg;
+  const im = o.surImg || o.bimg || backImg;
   const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
   const s = Math.max(hw / iw, hh / ih), dw = iw * s, dh = ih * s;
   x.imageSmoothingQuality = "high";
@@ -384,7 +454,7 @@ function cellRect(o, i, w, h) {
   return { x: x0, y: y0, w: Math.min(w, Math.ceil(c[2] * w) + m) - x0, h: Math.min(h, Math.ceil(c[3] * h) + m) - y0 };
 }
 let quadShots = [], quadLive = 0;
-function cellObj(o, i, w, h) { const r = cellRect(o, i, w, h); return { W: r.w, H: r.h, hole: [0, 0, 1, 1], anchor: o.anchor, back: o.cellBacks[i], front: null, r }; }
+function cellObj(o, i, w, h) { const r = cellRect(o, i, w, h); return { W: r.w, H: r.h, hole: [0, 0, 1, 1], anchor: o.anchor, back: o.cellBacks[i], front: null, cell: true, r }; }
 function composeQuad(ctx, o, w, h, hi, preview) {
   ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
   for (let i = 0; i < o.cells.length; i++) {
@@ -397,7 +467,9 @@ function composeQuad(ctx, o, w, h, hi, preview) {
       ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(i + 1), r.x + r.w / 2, r.y + r.h / 2); ctx.restore();
     }
   }
+  drawSnow(ctx, w, h);
   ctx.drawImage(o.front, 0, 0, w, h);
+  drawMessage(ctx, o, w, h);
   if (preview && running && quadLive < o.cells.length && !quadShots[quadLive]) {
     const r = cellRect(o, quadLive, w, h), lw = Math.max(3, w * 0.007);
     ctx.save(); ctx.strokeStyle = "#ffd54a"; ctx.lineWidth = lw; ctx.shadowColor = "#ffd54a"; ctx.shadowBlur = lw * 3;
@@ -410,6 +482,7 @@ function applyOrient() {
   if (view.width !== cur.vw || view.height !== cur.vh) { view.width = cur.vw; view.height = cur.vh; }
   view.style.aspectRatio = cur.W + " / " + cur.H;
   $("oLand").classList.toggle("on", cur === O.land); $("oPort").classList.toggle("on", cur === O.port); $("oQuad").classList.toggle("on", cur === O.quad);
+  if (typeof toolsShow === "function") try { toolsShow(); } catch (e) {}
   if (ready && !running) {
     if (cur.quad) composeQuad(vctx, cur, view.width, view.height, false, true);
     else { vctx.drawImage(cur.back, 0, 0, view.width, view.height); vctx.drawImage(cur.front, 0, 0, view.width, view.height); }
@@ -475,6 +548,13 @@ async function importMP() {
   }
   throw err || new Error("import");
 }
+let mpPromise = null;
+function ensureMP() {               // charge MediaPipe une seule fois pour tous les modèles
+  if (MP) return Promise.resolve(MP);
+  if (!mpPromise) mpPromise = (async () => { const r = await importMP(); r.fileset = await r.m.FilesetResolver.forVisionTasks(r.base + "/wasm"); MP = r; return r; })()
+    .catch(e => { mpPromise = null; throw e; });
+  return mpPromise;
+}
 async function fetchModel(kind) {
   let err;
   for (const u of MODELS[kind]) {
@@ -489,7 +569,7 @@ async function loadSeg() {
   if (S.mode !== "ai") { setStatus(""); setInfo(""); return; }
   setStatus("Chargement du détourage automatique…"); setInfo("État : chargement…");
   try {
-    if (!MP) { MP = await importMP(); MP.fileset = await MP.m.FilesetResolver.forVisionTasks(MP.base + "/wasm"); }
+    await ensureMP();
     let best = null, err;
     const kinds = S.model === "fast" ? ["fast", "fine"] : ["fine", "fast"];
     const delegates = S.gpu && !forceCpu ? ["GPU", "CPU"] : ["CPU"];
@@ -668,16 +748,99 @@ function personRaw(o, w, h) {
   lumOn(x); place(x, cam, videoRect(o, w, h, vw, vh), w); lumOff(x);
   return k.c;
 }
+// --- Filtres photo (appliqués à la scène, pas au cadre) ------------------------
+const FILTERS = {
+  bw:    { name: "Noir et blanc", css: "grayscale(1) contrast(1.12) brightness(1.02)", m: [.3, .59, .11, 0, .3, .59, .11, 0, .3, .59, .11, 0] },
+  sepia: { name: "Sépia", css: "sepia(.85) contrast(1.06) saturate(.9) brightness(.98)", m: [.393, .769, .189, 0, .349, .686, .168, 0, .272, .534, .131, 0] },
+  warm:  { name: "Coin du feu", css: "sepia(.22) saturate(1.3) brightness(1.04) hue-rotate(-6deg)", m: [1.1, .05, 0, 8, .02, 1.0, 0, 2, 0, 0, .82, -6] }
+};
+function filtered(k, w, h, f) {
+  if (HAS_FILTER) {
+    const t = getC(w, h, "filt"); t.x.setTransform(1, 0, 0, 1, 0, 0); t.x.clearRect(0, 0, w, h);
+    t.x.filter = f.css; t.x.drawImage(k.c, 0, 0); t.x.filter = "none"; return t.c;
+  }
+  const im = k.x.getImageData(0, 0, w, h), d = im.data, m = f.m;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    d[i] = m[0] * r + m[1] * g + m[2] * b + m[3]; d[i + 1] = m[4] * r + m[5] * g + m[6] * b + m[7]; d[i + 2] = m[8] * r + m[9] * g + m[10] * b + m[11];
+  }
+  k.x.putImageData(im, 0, 0); return k.c;
+}
+
+// --- Neige (flocons fins et flous, de profondeurs différentes) ------------------
+let flakes = [], snowT = 0, snowSpr = null;
+function snowSprite(size, inner) {
+  const c = mk(size, size), x = c.getContext("2d"), g = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(inner, "rgba(255,255,255,.85)"); g.addColorStop(1, "rgba(255,255,255,0)");
+  x.fillStyle = g; x.fillRect(0, 0, size, size); return c;
+}
+function newFlake(anyY) {
+  const z = Math.pow(Math.random(), 1.4);                 // 0 = loin, 1 = tout près
+  const near = z > 0.86, far = z < 0.3;
+  return { x0: Math.random(), y: anyY ? Math.random() * 1.1 - 0.05 : -0.05 - Math.random() * 0.1,
+    s: (0.0025 + z * z * 0.011) * (near ? 1.9 : 1), vy: 0.035 + z * 0.11, amp: 0.004 + z * 0.014, ph: Math.random() * 6.28, fr: 0.3 + Math.random() * 0.8,
+    a: near ? 0.42 : far ? 0.5 : 0.7 + Math.random() * 0.25, soft: near || far, x: 0 };
+}
+function snowInit() {
+  if (!snowSpr) snowSpr = { sharp: snowSprite(32, 0.5), soft: snowSprite(64, 0.12) };
+  const n = { light: 70, mid: 150, heavy: 300 }[S.snowAmt] || 150;
+  flakes = []; for (let i = 0; i < n; i++) flakes.push(newFlake(true)); snowT = performance.now();
+}
+function snowStep() {
+  if (!S.snow) return;
+  const t = performance.now(), dt = Math.min(0.05, (t - snowT) / 1000); snowT = t;
+  for (let i = 0; i < flakes.length; i++) {
+    const f = flakes[i]; f.y += f.vy * dt; f.x = f.x0 + Math.sin(f.ph + t / 1000 * f.fr) * f.amp;
+    if (f.y > 1.06) flakes[i] = newFlake(false);
+  }
+}
+function drawSnow(ctx, w, h) {
+  if (!S.snow || !flakes.length) return;
+  const L = Math.max(w, h); ctx.save();
+  for (const f of flakes) { const d = Math.max(1.2, f.s * L); ctx.globalAlpha = f.a; ctx.drawImage(f.soft ? snowSpr.soft : snowSpr.sharp, f.x * w - d / 2, f.y * h - d / 2, d, d); }
+  ctx.restore();
+}
+
+// --- Message (dédicace) écrit sur la photo --------------------------------------
+function rr(c, x, y, w, h, r) {
+  c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r); c.lineTo(x + w, y + h - r);
+  c.quadraticCurveTo(x + w, y + h, x + w - r, y + h); c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r); c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath();
+}
+function drawMessage(ctx, o, w, h) {
+  const t = (S.msg || "").trim(); if (!t) return;
+  const k = w / o.W;
+  let cy = o.quad ? (Math.max.apply(null, o.cells.map(c => c[3])) + 0.045) * h : (o.hole[3] - 0.075) * h;
+  let fs = Math.round(Math.min(o.W, o.H) * 0.058 * k);
+  ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const font = () => ctx.font = "700 " + fs + "px 'Dancing Script', 'Segoe Script', 'Brush Script MT', cursive";
+  font(); let tw = ctx.measureText(t).width;
+  if (tw > w * 0.78) { fs = Math.floor(fs * w * 0.78 / tw); font(); tw = ctx.measureText(t).width; }
+  const px = fs * 0.7, bh = fs * 1.45, bw = tw + px * 2;
+  ctx.shadowColor = "rgba(0,0,0,.35)"; ctx.shadowBlur = fs * 0.35; ctx.shadowOffsetY = fs * 0.08;
+  ctx.fillStyle = "rgba(251,243,228,.94)"; rr(ctx, w / 2 - bw / 2, cy - bh / 2, bw, bh, bh / 2); ctx.fill();
+  ctx.shadowColor = "transparent"; ctx.strokeStyle = "rgba(122,31,31,.55)"; ctx.lineWidth = Math.max(1, fs * 0.05); rr(ctx, w / 2 - bw / 2 + fs * 0.12, cy - bh / 2 + fs * 0.12, bw - fs * 0.24, bh - fs * 0.24, bh / 2); ctx.stroke();
+  ctx.fillStyle = "#7a1f1f"; ctx.fillText(t, w / 2, cy + fs * 0.05);
+  ctx.restore();
+}
+
 function compose(ctx, o, w, h, hi) {
-  ctx.drawImage(o.back, 0, 0, w, h);
+  const f = FILTERS[S.filter];
+  const k = f ? getC(w, h, "scene") : null, c = k ? k.x : ctx;
+  if (k) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, w, h); }
+  c.drawImage(o.back, 0, 0, w, h);
   const m = effMode();
   let p = m === "ai" ? personAI(o, w, h, hi) : m === "green" ? personGreen(o, w, h) : null;
   if (!p && m !== "green") p = personRaw(o, w, h);
-  if (p) ctx.drawImage(p, 0, 0);
+  if (p) c.drawImage(p, 0, 0);
+  if (k) ctx.drawImage(filtered(k, w, h, f), 0, 0);
+  if (o.cell) return;
+  drawSnow(ctx, w, h);
   if (o.front) ctx.drawImage(o.front, 0, 0, w, h);
+  drawMessage(ctx, o, w, h);
 }
 function loop() {
-  if (ready && running && !busyShot && !document.hidden && $("result").hidden) { try { if (cur.quad) composeQuad(vctx, cur, view.width, view.height, false, true); else compose(vctx, cur, view.width, view.height, false); } catch (e) {} }
+  snowStep(); handCheck();
+  if (ready && running && !busyShot && !document.hidden && $("result").hidden && $("show").hidden) { try { if (cur.quad) composeQuad(vctx, cur, view.width, view.height, false, true); else compose(vctx, cur, view.width, view.height, false); } catch (e) {} }
   requestAnimationFrame(loop);
 }
 let busyShot = false;
@@ -837,44 +1000,119 @@ function download() {
   const a = document.createElement("a"); a.href = lastUrl; a.download = lastName;
   document.body.appendChild(a); a.click(); a.remove();
 }
-function shareFile() { return new File([lastBlob], lastName, { type: "image/jpeg" }); }
+function shareFile() { return new File([lastBlob], lastName, { type: lastBlob.type || "image/jpeg" }); }
 async function countdown(sec, first, label) {
   for (let n = sec; n > 0; n--) {
     $("count").textContent = n; SND.tick(n);
-    if (n <= 3) say(String(n)); else if (n === sec) say(first ? "Attention, on sourit !" : label);
+    if (n <= 3) say(String(n)); else if (n === sec) { if (first) say("Attention, on sourit !"); else if (label) say(label); }
     await sleep(1000);
   }
   $("count").textContent = "";
 }
-function flash() { const fl = $("flash"); fl.classList.remove("on"); void fl.offsetWidth; fl.classList.add("on"); }
-async function finish(o, master, kind) {
-  setTimeout(() => { SND.jingle(); }, 350);
-  setTimeout(() => say("C'est dans la boîte !"), 1300);
-  setTimeout(() => duck(false), 2600);
-  const blob = await new Promise(r => master.toBlob(r, "image/jpeg", 0.95));
+// Poses imposées : tirées au hasard, sans répétition dans une même série.
+function pickPoses(n) {
+  const all = (S.poses || "").split("\n").map(t => t.trim()).filter(Boolean); if (!all.length) return [];
+  const bag = all.slice().sort(() => Math.random() - 0.5), out = [];
+  for (let i = 0; i < n; i++) out.push(bag[i % bag.length]);
+  return out;
+}
+async function announce(pose, prefix) {
+  if (!pose) { $("seqMsg").textContent = prefix || ""; return false; }
+  $("seqMsg").textContent = (prefix ? prefix + " — " : "") + pose; say(pose); await sleep(1900); return true;
+}
+// Décor surprise : une image tirée au hasard pour la prise (une par case en 4 photos).
+let deckImgs = [];
+function surprisePick(o) {
+  if (!S.surprise || !deckImgs.length) return;
+  const bag = deckImgs.slice().sort(() => Math.random() - 0.5);
+  if (o.quad) o.cellImgs = o.cells.map((c, i) => bag[i % bag.length]); else o.surImg = bag[0];
+  buildBack(o);
+}
+function surpriseClear() {
+  for (const k of ["land", "port", "quad"]) { const o = O[k]; if (o.surImg || o.cellImgs) { o.surImg = null; o.cellImgs = null; buildBack(o); } }
+}
+function setResult(blob, name, video) {
   if (lastUrl) URL.revokeObjectURL(lastUrl);
-  const pre = kind === "quad" ? (custom.quad ? "photobooth-4photos_" : "noel-4photos_") : (custom[kind] ? "photobooth_" : "raclette-PAD_");
-  lastBlob = blob; lastUrl = URL.createObjectURL(blob); lastName = pre + stamp() + ".jpg";
-  $("shot").src = lastUrl; $("printImg").src = lastUrl;
-  $("pageStyle").textContent = o === O.land ? "@page { size: 15cm 10cm; margin:0; }" : "@page { size: 10cm 15cm; margin:0; }";
+  lastBlob = blob; lastUrl = URL.createObjectURL(blob); lastName = name;
+  const v = $("shotVid");
+  if (video) { $("shot").hidden = true; v.hidden = false; v.src = lastUrl; v.play().catch(() => {}); $("btnPrint").hidden = true; }
+  else { v.pause(); v.removeAttribute("src"); v.hidden = true; $("shot").hidden = false; $("shot").src = lastUrl; $("printImg").src = lastUrl; $("btnPrint").hidden = false; }
   $("result").hidden = false;
+}
+async function afterResult() {
   lastSaveMsg = S.autoSave ? await savePhoto() : "";
   let can = false; try { can = !!(navigator.canShare && navigator.canShare({ files: [shareFile()] })); } catch (e) {}
   $("btnShare").hidden = !can;
   armBack();
+  if (S.msgClear && S.msg) { S.msg = ""; save(); msgShow(); }
+}
+function celebrate() {
+  setTimeout(() => { SND.jingle(); }, 350);
+  setTimeout(() => say("C'est dans la boîte !"), 1300);
+  setTimeout(() => duck(false), 2600);
+}
+function flash() { const fl = $("flash"); fl.classList.remove("on"); void fl.offsetWidth; fl.classList.add("on"); }
+function prefix(kind) { return kind === "quad" ? (custom.quad ? "photobooth-4photos_" : "noel-4photos_") : (custom[kind] ? "photobooth_" : "raclette-PAD_"); }
+async function finish(o, master, kind) {
+  celebrate();
+  const blob = await new Promise(r => master.toBlob(r, "image/jpeg", 0.95));
+  setResult(blob, prefix(kind) + stamp() + ".jpg", false);
+  $("pageStyle").textContent = o === O.land ? "@page { size: 15cm 10cm; margin:0; }" : "@page { size: 10cm 15cm; margin:0; }";
+  galAdd(blob); countUp();
+  await afterResult();
+}
+// --- Boomerang : 1,6 s filmées puis jouées en aller-retour, enregistrées en vidéo --
+function boomMime() {
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return null;
+  for (const t of ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]) {
+    try { if (MediaRecorder.isTypeSupported(t)) return t; } catch (e) {}
+  }
+  return null;
+}
+const BOOM_OK = !!boomMime();
+async function shootBoom(o, kind) {
+  const mime = boomMime(), fw = Math.round(o.W / 2), fh = Math.round(o.H / 2), N = 24, FPS = 15, frames = [];
+  $("seqMsg").textContent = "🔁 Bougez !"; SND.shutter();
+  busyShot = true;
+  try {
+    const t0 = performance.now();
+    for (let i = 0; i < N; i++) {
+      const c = mk(fw, fh); compose(c.getContext("2d"), o, fw, fh, false); frames.push(c);
+      vctx.drawImage(c, 0, 0, view.width, view.height);
+      const wait = t0 + (i + 1) * 1000 / FPS - performance.now(); if (wait > 0) await sleep(wait); else await sleep(0);
+    }
+  } finally { busyShot = false; }
+  SND.shutter(); flash();
+  $("seqMsg").textContent = "Montage du boomerang…";
+  const out = mk(fw, fh), ox = out.getContext("2d"); ox.drawImage(frames[0], 0, 0);
+  const stream = out.captureStream(30), rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5000000 }), chunks = [];
+  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  const done = new Promise(r => rec.onstop = r); rec.start(250);
+  const seq = []; for (let i = 0; i < N; i++) seq.push(i); for (let i = N - 2; i > 0; i--) seq.push(i);
+  for (let l = 0; l < 3; l++) for (const i of seq) { ox.drawImage(frames[i], 0, 0); await sleep(1000 / FPS); }
+  ox.drawImage(frames[0], 0, 0); await sleep(120);
+  rec.stop(); await done; stream.getTracks().forEach(t => t.stop());
+  $("seqMsg").textContent = "";
+  const type = mime.split(";")[0], blob = new Blob(chunks, { type });
+  celebrate();
+  setResult(blob, prefix(kind) + "boomerang_" + stamp() + (type === "video/mp4" ? ".mp4" : ".webm"), true);
+  const still = await new Promise(r => frames[N >> 1].toBlob(r, "image/jpeg", 0.9));
+  if (still) galAdd(still); countUp();
+  await afterResult();
 }
 async function shoot() {
-  if (busy || !running || !ready || !$("result").hidden) return;
-  busy = true; $("btnShoot").disabled = true; $("panel").hidden = true;
+  if (busy || !running || !ready || !$("result").hidden || !$("msgBox").hidden) return;
+  busy = true; $("btnShoot").disabled = true; $("panel").hidden = true; hideShow(); touch();
   try {
     audio(); if (!musEl.paused) duck(true);
-    const o = cur;
+    const o = cur; surprisePick(o);
     if (o.quad) {
       quadShots = []; quadLive = 0;
-      const n = o.cells.length;
+      const n = o.cells.length, poses = S.posesOn ? pickPoses(n) : [];
       for (let i = 0; i < n; i++) {
-        quadLive = i; $("seqMsg").textContent = "Photo " + (i + 1) + " sur " + n;
-        await countdown(i === 0 ? +S.delay : +S.gap, i === 0, "Photo " + (i + 1) + " !");
+        quadLive = i;
+        const said = await announce(poses[i], "Photo " + (i + 1) + " sur " + n);
+        await countdown(i === 0 ? +S.delay : +S.gap, i === 0 && !said, said ? null : "Photo " + (i + 1) + " !");
         SND.shutter(); flash();
         const co = cellObj(o, i, o.W, o.H), c = mk(co.r.w, co.r.h);
         busyShot = true; compose(c.getContext("2d"), co, co.r.w, co.r.h, true); busyShot = false;
@@ -884,15 +1122,25 @@ async function shoot() {
       $("seqMsg").textContent = "";
       const master = mk(o.W, o.H); composeQuad(master.getContext("2d"), o, o.W, o.H, true, false);
       await finish(o, master, "quad");
+    } else if (S.shotMode === "boom" && BOOM_OK) {
+      const said = await announce(S.posesAll ? pickPoses(1)[0] : null, "");
+      await countdown(+S.delay, !said, null);
+      await shootBoom(o, o === O.port ? "port" : "land");
     } else {
-      await countdown(+S.delay, true);
+      const said = await announce(S.posesAll ? pickPoses(1)[0] : null, "");
+      await countdown(+S.delay, !said, null);
+      $("seqMsg").textContent = "";
       const master = mk(o.W, o.H);
       SND.shutter();
       busyShot = true; compose(master.getContext("2d"), o, o.W, o.H, true); busyShot = false;
       flash();
       await finish(o, master, o === O.port ? "port" : "land");
     }
-  } finally { busyShot = false; busy = false; $("count").textContent = ""; $("seqMsg").textContent = ""; }
+  } catch (e) {
+    $("seqMsg").textContent = "";
+    $("status").textContent = "La prise a échoué (" + (e && e.message || e) + "). Réessayez.";
+    setTimeout(() => { if ($("status").textContent.startsWith("La prise")) $("status").textContent = ""; }, 6000);
+  } finally { busyShot = false; busy = false; $("count").textContent = ""; $("seqMsg").textContent = ""; $("btnShoot").disabled = !running || !$("result").hidden; touch(); }
 }
 let lastSaveMsg = "";
 function baseMsg() { return lastSaveMsg || (IOS ? "Astuce : appui long sur la photo, puis « Enregistrer dans Photos »." : ""); }
@@ -903,7 +1151,90 @@ function armBack() {
   backTimer = setInterval(() => { n--; if (n <= 5) $("auto").textContent = "Retour à la caméra dans " + n + " s"; if (n <= 0) again(); }, 1000);
 }
 function stopBack() { clearInterval(backTimer); $("auto").textContent = baseMsg(); }
-function again() { clearInterval(backTimer); quadShots = []; quadLive = 0; lastSaveMsg = ""; $("result").hidden = true; $("btnShoot").disabled = !running; }
+function again() {
+  clearInterval(backTimer); quadShots = []; quadLive = 0; lastSaveMsg = ""; surpriseClear();
+  const v = $("shotVid"); v.pause(); $("result").hidden = true; $("btnShoot").disabled = !running; touch();
+}
+
+// --- Galerie de la soirée, compteur et diaporama d'attente -----------------------
+let gal = [], lastAct = performance.now(), showTimer = null, showK = 0, showFlip = false;
+function touch() { lastAct = performance.now(); }
+async function galInit() { try { const g = await idbGet("galList"); gal = Array.isArray(g) ? g : []; } catch (e) { gal = []; } galShow(); }
+async function galAdd(blob) {
+  const k = "gal:" + Date.now() + ":" + Math.floor(Math.random() * 1e6);
+  await idbSet(k, blob); gal.push(k);
+  while (gal.length > 120) idbSet(gal.shift(), null);
+  idbSet("galList", gal); galShow();
+}
+function galShow() { $("galInfo").textContent = gal.length ? gal.length + " photo" + (gal.length > 1 ? "s" : "") + " dans la galerie de cet appareil (les 120 dernières sont gardées)." : "La galerie est vide : elle se remplit avec les photos prises."; }
+function getCount() { try { return +(localStorage.getItem("boothCount") || 0); } catch (e) { return 0; } }
+function countShow() { const n = getCount(); $("counter").textContent = S.showCount && n ? "📸 " + n + " photo" + (n > 1 ? "s" : "") + " ce soir" : ""; }
+function countUp() { try { localStorage.setItem("boothCount", getCount() + 1); } catch (e) {} countShow(); }
+async function showNext() {
+  if (!gal.length) return hideShow();
+  const key = gal[gal.length - 1 - (showK++ % gal.length)];
+  let b = null; try { b = await idbGet(key); } catch (e) {}
+  if (!b) return;
+  const img = showFlip ? $("showA") : $("showB"), other = showFlip ? $("showB") : $("showA"); showFlip = !showFlip;
+  const u = URL.createObjectURL(b);
+  img.onload = () => { img.classList.add("on"); other.classList.remove("on"); setTimeout(() => URL.revokeObjectURL(u), 1500); };
+  img.src = u;
+  const n = getCount(); $("showCount").textContent = n ? "Déjà " + n + " photo" + (n > 1 ? "s" : "") + " ce soir — touchez l'écran ou levez la main ✋" : "";
+}
+function startShow() {
+  if (!gal.length || !$("show").hidden) return;
+  $("show").hidden = false; showK = 0; showNext(); clearInterval(showTimer); showTimer = setInterval(showNext, 5000);
+}
+function hideShow() {
+  if ($("show").hidden) return;
+  $("show").hidden = true; clearInterval(showTimer); $("showA").classList.remove("on"); $("showB").classList.remove("on"); touch();
+}
+for (const ev of ["pointerdown", "keydown"]) document.addEventListener(ev, e => {
+  if (!$("show").hidden) { e.preventDefault(); e.stopPropagation(); hideShow(); }
+  touch();
+}, true);
+setInterval(() => {
+  const idle = +S.idle;
+  if (idle > 0 && $("show").hidden && running && !busy && gal.length && $("result").hidden && $("panel").hidden && $("start").hidden && $("msgBox").hidden
+      && performance.now() - lastAct > idle * 1000) startShow();
+}, 1000);
+
+// --- Déclenchement en levant la main (MediaPipe Gesture Recognizer) --------------
+const GR_URLS = ["https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/latest/gesture_recognizer.task",
+                 "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task"];
+let gr = null, grState = "", handHits = 0, handNext = 0, handCool = 0;
+const grIn = mk(320, 180), grInX = grIn.getContext("2d");
+async function loadGR() {
+  if (gr || grState === "loading") return;
+  grState = "loading"; $("handInfo").textContent = "Chargement de la détection de la main…";
+  try {
+    await ensureMP(); if (!MP.m.GestureRecognizer) throw new Error("GestureRecognizer");
+    let buf = null, err;
+    for (const u of GR_URLS) { try { const r = await fetch(u); if (!r.ok) throw new Error("HTTP " + r.status); buf = new Uint8Array(await r.arrayBuffer()); break; } catch (e) { err = e; } }
+    if (!buf) throw err || new Error("model");
+    gr = await MP.m.GestureRecognizer.createFromOptions(MP.fileset, { baseOptions: { modelAssetBuffer: buf, delegate: "CPU" }, runningMode: "VIDEO", numHands: 2 });
+    grState = "ok"; $("handInfo").textContent = "Prêt : montrez la paume ouverte face à la caméra environ une seconde pour lancer le décompte.";
+  } catch (e) { grState = "failed"; $("handInfo").textContent = "Détection de la main indisponible (connexion internet ?). Décochez puis recochez pour réessayer."; }
+}
+function handCheck() {
+  if (!gr || !S.hand || !running || busy || document.hidden || !$("panel").hidden || !$("msgBox").hidden) { if ($("handMsg").textContent) $("handMsg").textContent = ""; return; }
+  const now = performance.now(); if (now < handNext || now < handCool) return; handNext = now + 160;
+  const vw = cam.videoWidth, vh = cam.videoHeight; if (!vw) return;
+  const k = 320 / Math.max(vw, vh), w = Math.round(vw * k), h = Math.round(vh * k);
+  if (grIn.width !== w || grIn.height !== h) { grIn.width = w; grIn.height = h; }
+  grInX.drawImage(cam, 0, 0, w, h);
+  let ts = now; if (ts <= lastTs) ts = lastTs + 1; lastTs = ts;
+  let res = null; try { res = gr.recognizeForVideo(grIn, ts); } catch (e) { return; }
+  const open = ((res && res.gestures) || []).some(g => g && g[0] && g[0].categoryName === "Open_Palm" && g[0].score > 0.6);
+  handHits = open ? handHits + 1 : Math.max(0, handHits - 1);
+  $("handMsg").textContent = handHits ? "✋ " + "●".repeat(Math.min(handHits, 4)) + "○".repeat(Math.max(0, 4 - handHits)) : "";
+  if (handHits >= 4) {
+    handHits = 0; handCool = now + 3500; $("handMsg").textContent = ""; touch();
+    if (!$("show").hidden) hideShow();
+    else if (!$("result").hidden) again();
+    else if ($("start").hidden) shoot();
+  }
+}
 
 // --- Dossier d'enregistrement (Chrome / Edge sur ordinateur) ---------------------
 const FS_OK = typeof window.showDirectoryPicker === "function";
@@ -1033,9 +1364,63 @@ $("btnBgReset").onclick = resetBacks;
 window.addEventListener("resize", applyOrient);
 window.addEventListener("orientationchange", () => setTimeout(applyOrient, 250));
 document.addEventListener("keydown", e => {
-  if (e.target.matches("input,select")) return;
+  if (e.target.matches("input,select,textarea")) return;
   if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); if (!$("result").hidden) again(); else if (!$("start").hidden) begin(); else shoot(); }
 });
+
+// --- Barre d'outils de l'écran principal ---------------------------------------
+function toolsShow() {
+  $("mPhoto").classList.toggle("on", S.shotMode !== "boom" || cur.quad || !BOOM_OK);
+  $("mBoom").classList.toggle("on", S.shotMode === "boom" && !cur.quad && BOOM_OK);
+  $("mBoom").disabled = cur.quad || !BOOM_OK;
+  $("mBoom").title = !BOOM_OK ? "Ce navigateur ne sait pas enregistrer de vidéo" : cur.quad ? "Pas de boomerang en mode 4 photos" : "";
+  const f = FILTERS[S.filter]; $("cFilter").textContent = "🎨 " + (f ? f.name : "Aucun filtre"); $("cFilter").classList.toggle("on", !!f);
+  $("cSnow").classList.toggle("on", !!S.snow);
+  $("cSurprise").hidden = !deckImgs.length; $("cSurprise").classList.toggle("on", !!S.surprise);
+  $("selFilter").value = S.filter;
+}
+function msgShow() {
+  const t = (S.msg || "").trim();
+  $("cMsg").textContent = t ? "✏️ « " + (t.length > 18 ? t.slice(0, 17) + "…" : t) + " »" : "✏️ Message";
+  $("cMsg").classList.toggle("on", !!t);
+}
+$("mPhoto").onclick = () => { S.shotMode = "photo"; save(); toolsShow(); };
+$("mBoom").onclick = () => { S.shotMode = "boom"; save(); toolsShow(); };
+const FORDER = ["none", "bw", "sepia", "warm"];
+$("cFilter").onclick = () => { S.filter = FORDER[(FORDER.indexOf(S.filter) + 1) % FORDER.length]; save(); toolsShow(); };
+$("selFilter").onchange = e => { S.filter = e.target.value; save(); toolsShow(); };
+$("cSnow").onclick = () => { S.snow = !S.snow; save(); if (S.snow) snowInit(); toolsShow(); };
+bindSelect("selSnowAmt", "snowAmt", () => { snowInit(); });
+$("cSurprise").onclick = () => { S.surprise = !S.surprise; save(); toolsShow(); };
+$("cMsg").onclick = () => { $("inpMsg").value = S.msg || ""; $("msgBox").hidden = false; setTimeout(() => $("inpMsg").focus(), 50); };
+const msgClose = () => { $("msgBox").hidden = true; touch(); };
+$("btnMsgOk").onclick = () => {
+  S.msg = $("inpMsg").value.trim(); save(); msgShow(); msgClose();
+  try { document.fonts.load("700 40px 'Dancing Script'"); } catch (e) {}
+};
+$("btnMsgDel").onclick = () => { S.msg = ""; save(); msgShow(); msgClose(); };
+$("btnMsgCancel").onclick = msgClose;
+$("inpMsg").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("btnMsgOk").click(); } if (e.key === "Escape") msgClose(); });
+bindCheck("chkPoses", "posesOn"); bindCheck("chkPosesAll", "posesAll"); bindCheck("chkMsgClear", "msgClear");
+$("txtPoses").value = S.poses; $("txtPoses").addEventListener("input", e => { S.poses = e.target.value; save(); });
+bindCheck("chkHand", "hand", () => { if (S.hand) { if (grState === "failed") grState = ""; loadGR(); } else $("handMsg").textContent = ""; });
+bindSelect("selIdle", "idle");
+bindCheck("chkCount", "showCount", countShow);
+$("btnCountReset").onclick = () => { try { localStorage.setItem("boothCount", 0); } catch (e) {} countShow(); };
+$("btnShow").onclick = () => { $("panel").hidden = true; startShow(); };
+$("btnGalClear").onclick = () => { for (const k of gal) idbSet(k, null); gal = []; idbSet("galList", []); galShow(); };
+async function deckLoad(blobs) {
+  const imgs = []; for (const b of blobs) { try { imgs.push(await blobImg(b)); } catch (e) {} }
+  deckImgs = imgs;
+  $("deckInfo").textContent = imgs.length ? imgs.length + " décor" + (imgs.length > 1 ? "s" : "") + " surprise chargé" + (imgs.length > 1 ? "s" : "") + ". Activez « 🎲 Décor surprise » sur l'écran principal." : "Aucun décor surprise : choisissez plusieurs images de fond.";
+  $("btnDeckClear").style.display = imgs.length ? "" : "none";
+  toolsShow();
+}
+$("fileDeck").onchange = async e => {
+  const fs = Array.from(e.target.files || []); e.target.value = ""; if (!fs.length) return;
+  await deckLoad(fs); idbSet("deck", fs); if (deckImgs.length) { S.surprise = true; save(); toolsShow(); }
+};
+$("btnDeckClear").onclick = () => { idbSet("deck", null); S.surprise = false; save(); deckLoad([]); };
 
 (async () => {
   applyOrient();
@@ -1058,7 +1443,10 @@ document.addEventListener("keydown", e => {
   bgStatus();
   ready = true; applyOrient(); loop();
   loadSeg();
-  initMusic(); initDir();
+  initMusic(); initDir(); galInit(); countShow(); msgShow(); snowInit(); toolsShow();
+  try { const d = await idbGet("deck"); deckLoad(Array.isArray(d) ? d : []); } catch (e) { deckLoad([]); }
+  if (S.hand) loadGR();
+  try { document.fonts.load("700 40px 'Dancing Script'"); } catch (e) {}
 })();
 </script>
 </body>
