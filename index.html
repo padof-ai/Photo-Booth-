@@ -184,7 +184,7 @@
       </select></label>
 
       <h3>Bibliothèque de contours et de fonds</h3>
-      <div class="hint">Choisissez vos dossiers avec 📁 en haut des panneaux « Contours » (à gauche) et « Fonds » (à droite). L'appli classe chaque image toute seule : un contour avec une seule zone transparente va en paysage ou en portrait selon son orientation, un contour avec plusieurs zones transparentes va en 4 photos ; un fond horizontal sert au paysage et au 4 photos, un fond vertical au portrait. Un nom de fichier ou de sous-dossier contenant « paysage », « portrait » ou « 4 photos » force le classement.</div>
+      <div class="hint">Choisissez vos dossiers avec 📁 en haut des panneaux « Contours » (à gauche) et « Fonds » (à droite). L'appli classe chaque image toute seule : un contour avec une seule zone transparente va en paysage ou en portrait selon son orientation, un contour avec plusieurs zones transparentes va en 4 photos ; un fond horizontal sert au paysage, un fond vertical au portrait et au 4 photos, un fond carré à tous. Un nom de fichier ou de sous-dossier contenant « paysage », « portrait » ou « 4 photos » force le classement.</div>
       <div class="row" style="justify-content:stretch;margin-top:8px">
         <button id="btnLibForget" class="btn" style="flex:1">Oublier les dossiers</button>
         <button id="btnLibClear" class="btn" style="flex:1">Retirer les images ajoutées</button>
@@ -1296,8 +1296,8 @@ async function analyze(kind, file, path, idp) {
     if (!modes.length) modes = [cells.length >= 2 ? "quad" : (w >= h ? "land" : "port")];
   } else {
     const r = w / h;
-    if (!modes.length) modes = r >= 1.1 ? ["land", "quad"] : r <= 0.9 ? ["port"] : ["land", "port", "quad"];
-    else if (modes.includes("land") && !modes.includes("quad")) modes.push("quad");
+    if (!modes.length) modes = r >= 1.1 ? ["land"] : r <= 0.9 ? ["port", "quad"] : ["land", "port", "quad"];
+    else if (modes.includes("port") && !modes.includes("quad")) modes.push("quad");
   }
   const thumb = thumbOf(im, w, h, kind === "frame"); if (im.close) im.close();
   return { id: idp + path, name: baseName(path), modes, file, thumb };
