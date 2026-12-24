@@ -11,7 +11,8 @@
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow:hidden; }
   button, select, input { font:inherit; color:inherit; }
   #app { display:flex; flex-direction:column; height:100vh; height:100dvh; }
-  #stage { position:relative; flex:1; min-height:0; display:flex; align-items:center; justify-content:center; padding:8px; }
+  #main { flex:1; min-height:0; display:flex; }
+  #stage { position:relative; flex:1; min-width:0; min-height:0; display:flex; align-items:center; justify-content:center; padding:8px; }
   #view { max-width:100%; max-height:100%; aspect-ratio:3/2; border-radius:8px; background:#000; box-shadow:0 6px 30px #0009; }
   #count { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
     font-size:min(40vh,40vw); font-weight:800; color:#fff; text-shadow:0 4px 30px #000c; pointer-events:none; }
@@ -62,10 +63,37 @@
   #msgBox { z-index:7; }
   #inpMsg { width:min(520px,90vw); font-size:20px; padding:12px 16px; border-radius:12px; border:1px solid var(--line); background:#fff; color:#2a1a12; text-align:center; }
   textarea#txtPoses { width:100%; margin-top:6px; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:9px; font:inherit; color:inherit; resize:vertical; }
+  .lib { width:172px; flex:none; display:flex; flex-direction:column; min-height:0; background:#24170f; border-right:1px solid var(--line); }
+  #libB { border-right:0; border-left:1px solid var(--line); }
+  .libHead { display:flex; align-items:center; gap:6px; padding:10px 10px 4px; }
+  .libHead b { font-size:15px; }
+  .libBtns { margin-left:auto; display:flex; gap:4px; }
+  .mini { background:var(--panel); border:1px solid var(--line); border-radius:8px; width:30px; height:30px; cursor:pointer; padding:0; font-size:14px; line-height:1; }
+  .mini:hover { border-color:var(--muted); }
+  .libMode { font-size:12px; color:#ffd54a; padding:0 10px 2px; }
+  .libInfo { font-size:11.5px; color:var(--muted); padding:0 10px 6px; line-height:1.35; }
+  .libInfo:empty { display:none; }
+  .libList { flex:1; overflow-y:auto; padding:4px 8px 12px; display:flex; flex-direction:column; gap:8px; }
+  .item { background:none; border:2px solid transparent; border-radius:10px; padding:5px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:4px; color:inherit; font:inherit; }
+  .item:hover { border-color:var(--line); }
+  .item.sel { border-color:#ffd54a; background:#ffd54a1f; }
+  .item canvas { max-width:100%; border-radius:6px; display:block; box-shadow:0 2px 8px #0008; }
+  .item span { font-size:11.5px; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .libEmpty { font-size:12px; color:var(--muted); padding:6px 4px; line-height:1.4; }
+  @media (max-width:820px) {
+    #main { flex-direction:column; }
+    #stage { order:1; } #libF { order:2; } #libB { order:3; }
+    .lib { width:auto; border:0; border-top:1px solid var(--line); max-height:112px; }
+    #libB { border-left:0; }
+    .libHead { padding:5px 10px 0; } .libMode { display:none; } .libInfo { display:none; }
+    .libList { flex-direction:row; overflow-x:auto; overflow-y:hidden; padding:2px 8px 6px; }
+    .item { flex:none; padding:3px; } .item canvas { max-height:56px; width:auto; } .item span { max-width:90px; font-size:10.5px; }
+  }
   .seg { border:1px solid var(--line); border-radius:999px; overflow:hidden; background:var(--panel); }
   .seg button { border:0; background:none; padding:11px 13px; font-size:14px; cursor:pointer; min-height:44px; }
   .seg button.on { background:var(--cream); color:#2a1a12; font-weight:600; }
-  @media (max-width:520px) { .seg button { padding:10px 9px; font-size:13px; } #bar { gap:8px; padding:8px 10px 14px; } #btnGear { padding:10px 12px; } }
+  .seg { display:flex; flex-wrap:nowrap; } .seg button { white-space:nowrap; }
+  @media (max-width:520px) { .seg button { padding:9px 8px; font-size:12.5px; } #bar { gap:6px; padding:6px 8px 12px; } #bar .side { flex:0 0 auto; } #bar .side.right { flex:1 1 auto; min-width:0; } #btnGear { padding:9px 12px; font-size:15px; } .gTxt { display:none; } #btnShoot { width:62px; height:62px; } }
   @media (max-height:480px) { #btnShoot { width:56px; height:56px; } #bar { padding:4px 16px 8px; } }
   #panel { position:absolute; top:0; left:0; bottom:0; width:min(360px,92vw); background:var(--panel); border-right:1px solid var(--line);
     padding:16px; overflow:auto; z-index:6; box-shadow:8px 0 30px #0008; -webkit-overflow-scrolling:touch; }
@@ -94,18 +122,27 @@
 </head>
 <body>
 <div id="app">
+ <div id="main">
+  <aside id="libF" class="lib" aria-label="Contours">
+    <div class="libHead"><b>Contours</b><div class="libBtns">
+      <button class="mini" id="fDir" title="Choisir le dossier des contours">📁</button>
+      <button class="mini" id="fRe" title="Relire le dossier">↻</button>
+      <button class="mini" id="fAdd" title="Ajouter des images">＋</button></div></div>
+    <div class="libMode" id="fMode"></div>
+    <div class="libInfo" id="fInfo"></div>
+    <div class="libList" id="fList"></div>
+  </aside>
   <div id="stage">
     <canvas id="view" width="900" height="600"></canvas>
     <div id="count"></div>
     <div id="seqMsg"></div>
     <div id="counter"></div>
-    <div id="handMsg"></div>
     <div id="flash"></div>
     <div id="status" title="Toucher pour réessayer"></div>
 
     <div id="start" class="overlay">
       <h1>Photobooth</h1>
-      <p>Placez-vous devant l'appareil : vous apparaissez dans le cadre, devant le fond choisi. Choisissez en bas Paysage, Portrait ou 4 photos, puis le bouton rouge lance le compte à rebours.</p>
+      <p>Choisissez en bas Paysage, Portrait ou 4 photos, puis un contour à gauche et un fond à droite. Le bouton rouge lance le compte à rebours.</p>
       <button id="btnStart" class="btn primary">Démarrer la caméra</button>
       <p id="err"></p>
     </div>
@@ -145,25 +182,13 @@
         <option value="port">Portrait</option>
         <option value="quad">4 photos</option>
       </select></label>
-      <label class="f">Fond derrière les personnes<select id="selBg">
-        <option value="photo">Image de fond</option>
-        <option value="black">Noir</option>
-        <option value="white">Blanc</option>
-        <option value="color">Couleur au choix</option>
-      </select></label>
-      <label class="f">Couleur au choix<input type="color" id="colBg" style="display:block;width:100%;height:42px;margin-top:6px;padding:0;border:1px solid var(--line);border-radius:8px;background:none"></label>
-      <label class="f">Image de fond — format paysage (et cases du 4 photos)<input type="file" id="fileBgL" accept="image/*" style="margin-top:6px;width:100%"></label>
-      <label class="f">Image de fond — format portrait<input type="file" id="fileBgP" accept="image/*" style="margin-top:6px;width:100%"></label>
-      <div class="hint" id="bgMsg"></div>
-      <button id="btnBgReset" class="btn" style="width:100%;margin-top:8px">Remettre la montagne d'origine</button>
 
-      <h3>Cadres personnalisés</h3>
-      <label class="f">Cadre paysage<input type="file" id="fileFrL" accept="image/png,image/webp" style="margin-top:6px;width:100%"></label>
-      <label class="f">Cadre portrait<input type="file" id="fileFrP" accept="image/png,image/webp" style="margin-top:6px;width:100%"></label>
-      <label class="f">Cadre 4 photos<input type="file" id="fileFrQ" accept="image/png,image/webp" style="margin-top:6px;width:100%"></label>
-      <div class="hint">Image PNG ou WebP dont le centre est transparent : les personnes apparaissent dans la zone transparente. Tailles idéales : 1800 × 1200 (paysage), 1200 × 1800 (portrait et 4 photos). Pour le 4 photos, chaque case transparente devient un emplacement de photo (de 1 à 6 cases), dans l'ordre de lecture. Vos cadres, images de fond et musiques sont mémorisés sur cet appareil.</div>
-      <div class="hint" id="frameMsg" style="color:#ffd9a0;margin-top:6px"></div>
-      <button id="btnFrReset" class="btn" style="width:100%;margin-top:8px">Revenir aux cadres d'origine</button>
+      <h3>Bibliothèque de contours et de fonds</h3>
+      <div class="hint">Choisissez vos dossiers avec 📁 en haut des panneaux « Contours » (à gauche) et « Fonds » (à droite). L'appli classe chaque image toute seule : un contour avec une seule zone transparente va en paysage ou en portrait selon son orientation, un contour avec plusieurs zones transparentes va en 4 photos ; un fond horizontal sert au paysage et au 4 photos, un fond vertical au portrait. Un nom de fichier ou de sous-dossier contenant « paysage », « portrait » ou « 4 photos » force le classement.</div>
+      <div class="row" style="justify-content:stretch;margin-top:8px">
+        <button id="btnLibForget" class="btn" style="flex:1">Oublier les dossiers</button>
+        <button id="btnLibClear" class="btn" style="flex:1">Retirer les images ajoutées</button>
+      </div>
 
       <h3>Détourage des personnes</h3>
       <label class="f">Méthode<select id="selMode">
@@ -217,16 +242,10 @@
 
       <h3>Animations et jeux</h3>
       <label class="c"><input type="checkbox" id="chkPoses"> Poses imposées en mode 4 photos</label>
-      <label class="c"><input type="checkbox" id="chkPosesAll"> Poses aussi pour les photos simples et les boomerangs</label>
+      <label class="c"><input type="checkbox" id="chkPosesAll"> Poses aussi pour les photos simples</label>
       <label class="f">Liste des poses (une par ligne)<textarea id="txtPoses" rows="7"></textarea></label>
-      <label class="f">Neige<select id="selSnowAmt"><option value="light">Légère</option><option value="mid">Moyenne</option><option value="heavy">Tempête de neige</option></select></label>
       <label class="f">Filtre<select id="selFilter"><option value="none">Aucun</option><option value="bw">Noir et blanc</option><option value="sepia">Sépia « vieux chalet »</option><option value="warm">Coin du feu (chaud)</option></select></label>
-      <label class="f">Décors surprise (choisissez plusieurs images)<input type="file" id="fileDeck" accept="image/*" multiple style="margin-top:6px;width:100%"></label>
-      <div class="hint" id="deckInfo"></div>
-      <button id="btnDeckClear" class="btn" style="width:100%;margin-top:8px">Retirer les décors surprise</button>
       <label class="c"><input type="checkbox" id="chkMsgClear"> Effacer le message après chaque photo</label>
-      <label class="c"><input type="checkbox" id="chkHand"> Déclencher en levant la main ouverte ✋</label>
-      <div class="hint" id="handInfo">Montrez la paume face à la caméra environ une seconde : le décompte démarre. Fonctionne aussi pour quitter le diaporama ou refaire une photo.</div>
 
       <h3>Diaporama et compteur</h3>
       <label class="f">Diaporama quand personne n'utilise l'appli<select id="selIdle"><option value="0">Désactivé</option><option value="30">Après 30 secondes</option><option value="60">Après 1 minute</option><option value="120">Après 2 minutes</option></select></label>
@@ -252,16 +271,26 @@
       <label class="c"><input type="checkbox" id="chkAutoBack"> Revenir à la caméra après 15 s</label>
     </aside>
   </div>
+  <aside id="libB" class="lib" aria-label="Fonds">
+    <div class="libHead"><b>Fonds</b><div class="libBtns">
+      <button class="mini" id="bDir" title="Choisir le dossier des fonds">📁</button>
+      <button class="mini" id="bRe" title="Relire le dossier">↻</button>
+      <button class="mini" id="bAdd" title="Ajouter des images">＋</button></div></div>
+    <div class="libMode" id="bMode"></div>
+    <div class="libInfo" id="bInfo"></div>
+    <div class="libList" id="bList"></div>
+  </aside>
+ </div>
+  <input type="file" id="fFiles" accept="image/png,image/webp" multiple hidden>
+  <input type="file" id="bFiles" accept="image/*" multiple hidden>
+  <input type="color" id="bColor" style="position:fixed;left:-100px;top:0;width:1px;height:1px;opacity:0">
 
   <div id="tools">
-    <div class="seg" role="group" aria-label="Type de prise"><button id="mPhoto">📷 Photo</button><button id="mBoom">🔁 Boomerang</button></div>
     <button class="chip" id="cFilter">🎨 Aucun filtre</button>
-    <button class="chip" id="cSnow">❄️ Neige</button>
-    <button class="chip" id="cSurprise" hidden>🎲 Décor surprise</button>
     <button class="chip" id="cMsg">✏️ Message</button>
   </div>
   <div id="bar">
-    <div class="side"><button id="btnGear" class="btn">Réglages</button></div>
+    <div class="side"><button id="btnGear" class="btn" aria-label="Réglages">⚙️<span class="gTxt"> Réglages</span></button></div>
     <button id="btnShoot" aria-label="Prendre la photo" disabled></button>
     <div class="side right"><div class="seg" role="group" aria-label="Format de la photo"><button id="oLand">Paysage</button><button id="oPort">Portrait</button><button id="oQuad">4 photos</button></div></div>
   </div>
@@ -399,24 +428,7 @@ async function useCustomFrame(key, blob) {
     if (backImg) buildBack(o);
   } finally { URL.revokeObjectURL(url); }
 }
-async function resetFrames() {
-  for (const key of ["land", "port", "quad"]) { const o = O[key]; Object.assign(o, DEF[key]); custom[key] = false; await buildFront(o); if (o.quad) o.cells = findCells(o.front); buildBack(o); idbSet("frame-" + key, null); }
-  $("fileFrL").value = ""; $("fileFrP").value = ""; $("fileFrQ").value = ""; $("frameMsg").textContent = "Cadres d'origine rétablis."; applyOrient();
-}
-async function pickFrame(key, input) {
-  const f = input.files[0]; if (!f) return;
-  const nom = key === "land" ? "paysage" : key === "port" ? "portrait" : "4 photos";
-  try {
-    await useCustomFrame(key, f); idbSet("frame-" + key, f);
-    S.orient = key; $("selOrient").value = key; save(); applyOrient();
-    $("frameMsg").textContent = "Cadre " + nom + " remplacé par « " + f.name + " ».";
-  } catch (e) {
-    input.value = "";
-    $("frameMsg").textContent = e && e.message === "opaque" ? "« " + f.name + " » n'a pas de zone transparente assez grande : le cadre " + nom + " n'a pas été changé. Il faut un PNG ou WebP avec le centre (ou les cases) transparent."
-      : "Impossible de lire « " + f.name + " » : le cadre " + nom + " n'a pas été changé.";
-  }
-}
-function bgColor() { return S.bg === "black" ? "#000000" : S.bg === "white" ? "#ffffff" : S.bg === "color" ? S.bgColor : "#f3dcb8"; }
+function bgColor(o) { return o.bgKind === "color" ? o.bgCol : "#f3dcb8"; }
 function fillCover(x, im, rx, ry, rw, rh, anchor) {
   const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, s = Math.max(rw / iw, rh / ih), dw = iw * s, dh = ih * s;
   x.imageSmoothingQuality = "high"; x.drawImage(im, rx - (dw - rw) * anchor[0], ry - (dh - rh) * anchor[1], dw, dh);
@@ -425,9 +437,9 @@ function fillCover(x, im, rx, ry, rw, rh, anchor) {
 function buildQuadBacks(o) {
   o.cellBacks = o.cells.map((c, i) => {
     const r = cellRect(o, i, o.W, o.H), b = mk(r.w, r.h), x = b.getContext("2d");
-    x.fillStyle = bgColor(); x.fillRect(0, 0, r.w, r.h);
-    const sur = o.cellImgs && o.cellImgs[i], im = sur || O.land.bimg || backImg;
-    if ((S.bg === "photo" || sur) && im) fillCover(x, im, 0, 0, r.w, r.h, o.anchor);
+    x.fillStyle = bgColor(o); x.fillRect(0, 0, r.w, r.h);
+    const im = o.bimg || backImg;
+    if (o.bgKind !== "color" && im) fillCover(x, im, 0, 0, r.w, r.h, o.anchor);
     return b;
   });
   const b = mk(o.W, o.H), x = b.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, o.W, o.H); o.back = b;
@@ -435,12 +447,11 @@ function buildQuadBacks(o) {
 function buildBack(o) {
   if (o.quad) return buildQuadBacks(o);
   const b = mk(o.W, o.H), x = b.getContext("2d");
-  const col = bgColor();
-  x.fillStyle = col; x.fillRect(0, 0, o.W, o.H); o.back = b;
-  if (S.bg !== "photo" && !o.surImg) return;
+  x.fillStyle = bgColor(o); x.fillRect(0, 0, o.W, o.H); o.back = b;
+  if (o.bgKind === "color") return;
   const q = o.bgRect || o.hole;
   const m = 6, hx = q[0] * o.W - m, hy = q[1] * o.H - m, hw = (q[2] - q[0]) * o.W + 2 * m, hh = (q[3] - q[1]) * o.H + 2 * m;
-  const im = o.surImg || o.bimg || backImg;
+  const im = o.bimg || backImg;
   const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
   const s = Math.max(hw / iw, hh / ih), dw = iw * s, dh = ih * s;
   x.imageSmoothingQuality = "high";
@@ -467,7 +478,6 @@ function composeQuad(ctx, o, w, h, hi, preview) {
       ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(i + 1), r.x + r.w / 2, r.y + r.h / 2); ctx.restore();
     }
   }
-  drawSnow(ctx, w, h);
   ctx.drawImage(o.front, 0, 0, w, h);
   drawMessage(ctx, o, w, h);
   if (preview && running && quadLive < o.cells.length && !quadShots[quadLive]) {
@@ -483,6 +493,7 @@ function applyOrient() {
   view.style.aspectRatio = cur.W + " / " + cur.H;
   $("oLand").classList.toggle("on", cur === O.land); $("oPort").classList.toggle("on", cur === O.port); $("oQuad").classList.toggle("on", cur === O.quad);
   if (typeof toolsShow === "function") try { toolsShow(); } catch (e) {}
+  if (libReady && libKey !== curKey()) { libKey = curKey(); libRender("frame"); libRender("bg"); }
   if (ready && !running) {
     if (cur.quad) composeQuad(vctx, cur, view.width, view.height, false, true);
     else { vctx.drawImage(cur.back, 0, 0, view.width, view.height); vctx.drawImage(cur.front, 0, 0, view.width, view.height); }
@@ -767,40 +778,6 @@ function filtered(k, w, h, f) {
   k.x.putImageData(im, 0, 0); return k.c;
 }
 
-// --- Neige (flocons fins et flous, de profondeurs différentes) ------------------
-let flakes = [], snowT = 0, snowSpr = null;
-function snowSprite(size, inner) {
-  const c = mk(size, size), x = c.getContext("2d"), g = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(inner, "rgba(255,255,255,.85)"); g.addColorStop(1, "rgba(255,255,255,0)");
-  x.fillStyle = g; x.fillRect(0, 0, size, size); return c;
-}
-function newFlake(anyY) {
-  const z = Math.pow(Math.random(), 1.4);                 // 0 = loin, 1 = tout près
-  const near = z > 0.86, far = z < 0.3;
-  return { x0: Math.random(), y: anyY ? Math.random() * 1.1 - 0.05 : -0.05 - Math.random() * 0.1,
-    s: (0.0025 + z * z * 0.011) * (near ? 1.9 : 1), vy: 0.035 + z * 0.11, amp: 0.004 + z * 0.014, ph: Math.random() * 6.28, fr: 0.3 + Math.random() * 0.8,
-    a: near ? 0.42 : far ? 0.5 : 0.7 + Math.random() * 0.25, soft: near || far, x: 0 };
-}
-function snowInit() {
-  if (!snowSpr) snowSpr = { sharp: snowSprite(32, 0.5), soft: snowSprite(64, 0.12) };
-  const n = { light: 70, mid: 150, heavy: 300 }[S.snowAmt] || 150;
-  flakes = []; for (let i = 0; i < n; i++) flakes.push(newFlake(true)); snowT = performance.now();
-}
-function snowStep() {
-  if (!S.snow) return;
-  const t = performance.now(), dt = Math.min(0.05, (t - snowT) / 1000); snowT = t;
-  for (let i = 0; i < flakes.length; i++) {
-    const f = flakes[i]; f.y += f.vy * dt; f.x = f.x0 + Math.sin(f.ph + t / 1000 * f.fr) * f.amp;
-    if (f.y > 1.06) flakes[i] = newFlake(false);
-  }
-}
-function drawSnow(ctx, w, h) {
-  if (!S.snow || !flakes.length) return;
-  const L = Math.max(w, h); ctx.save();
-  for (const f of flakes) { const d = Math.max(1.2, f.s * L); ctx.globalAlpha = f.a; ctx.drawImage(f.soft ? snowSpr.soft : snowSpr.sharp, f.x * w - d / 2, f.y * h - d / 2, d, d); }
-  ctx.restore();
-}
-
 // --- Message (dédicace) écrit sur la photo --------------------------------------
 function rr(c, x, y, w, h, r) {
   c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r); c.lineTo(x + w, y + h - r);
@@ -834,12 +811,10 @@ function compose(ctx, o, w, h, hi) {
   if (p) c.drawImage(p, 0, 0);
   if (k) ctx.drawImage(filtered(k, w, h, f), 0, 0);
   if (o.cell) return;
-  drawSnow(ctx, w, h);
   if (o.front) ctx.drawImage(o.front, 0, 0, w, h);
   drawMessage(ctx, o, w, h);
 }
 function loop() {
-  snowStep(); handCheck();
   if (ready && running && !busyShot && !document.hidden && $("result").hidden && $("show").hidden) { try { if (cur.quad) composeQuad(vctx, cur, view.width, view.height, false, true); else compose(vctx, cur, view.width, view.height, false); } catch (e) {} }
   requestAnimationFrame(loop);
 }
@@ -1020,17 +995,6 @@ async function announce(pose, prefix) {
   if (!pose) { $("seqMsg").textContent = prefix || ""; return false; }
   $("seqMsg").textContent = (prefix ? prefix + " — " : "") + pose; say(pose); await sleep(1900); return true;
 }
-// Décor surprise : une image tirée au hasard pour la prise (une par case en 4 photos).
-let deckImgs = [];
-function surprisePick(o) {
-  if (!S.surprise || !deckImgs.length) return;
-  const bag = deckImgs.slice().sort(() => Math.random() - 0.5);
-  if (o.quad) o.cellImgs = o.cells.map((c, i) => bag[i % bag.length]); else o.surImg = bag[0];
-  buildBack(o);
-}
-function surpriseClear() {
-  for (const k of ["land", "port", "quad"]) { const o = O[k]; if (o.surImg || o.cellImgs) { o.surImg = null; o.cellImgs = null; buildBack(o); } }
-}
 function setResult(blob, name, video) {
   if (lastUrl) URL.revokeObjectURL(lastUrl);
   lastBlob = blob; lastUrl = URL.createObjectURL(blob); lastName = name;
@@ -1061,51 +1025,12 @@ async function finish(o, master, kind) {
   galAdd(blob); countUp();
   await afterResult();
 }
-// --- Boomerang : 1,6 s filmées puis jouées en aller-retour, enregistrées en vidéo --
-function boomMime() {
-  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return null;
-  for (const t of ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]) {
-    try { if (MediaRecorder.isTypeSupported(t)) return t; } catch (e) {}
-  }
-  return null;
-}
-const BOOM_OK = !!boomMime();
-async function shootBoom(o, kind) {
-  const mime = boomMime(), fw = Math.round(o.W / 2), fh = Math.round(o.H / 2), N = 24, FPS = 15, frames = [];
-  $("seqMsg").textContent = "🔁 Bougez !"; SND.shutter();
-  busyShot = true;
-  try {
-    const t0 = performance.now();
-    for (let i = 0; i < N; i++) {
-      const c = mk(fw, fh); compose(c.getContext("2d"), o, fw, fh, false); frames.push(c);
-      vctx.drawImage(c, 0, 0, view.width, view.height);
-      const wait = t0 + (i + 1) * 1000 / FPS - performance.now(); if (wait > 0) await sleep(wait); else await sleep(0);
-    }
-  } finally { busyShot = false; }
-  SND.shutter(); flash();
-  $("seqMsg").textContent = "Montage du boomerang…";
-  const out = mk(fw, fh), ox = out.getContext("2d"); ox.drawImage(frames[0], 0, 0);
-  const stream = out.captureStream(30), rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5000000 }), chunks = [];
-  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
-  const done = new Promise(r => rec.onstop = r); rec.start(250);
-  const seq = []; for (let i = 0; i < N; i++) seq.push(i); for (let i = N - 2; i > 0; i--) seq.push(i);
-  for (let l = 0; l < 3; l++) for (const i of seq) { ox.drawImage(frames[i], 0, 0); await sleep(1000 / FPS); }
-  ox.drawImage(frames[0], 0, 0); await sleep(120);
-  rec.stop(); await done; stream.getTracks().forEach(t => t.stop());
-  $("seqMsg").textContent = "";
-  const type = mime.split(";")[0], blob = new Blob(chunks, { type });
-  celebrate();
-  setResult(blob, prefix(kind) + "boomerang_" + stamp() + (type === "video/mp4" ? ".mp4" : ".webm"), true);
-  const still = await new Promise(r => frames[N >> 1].toBlob(r, "image/jpeg", 0.9));
-  if (still) galAdd(still); countUp();
-  await afterResult();
-}
 async function shoot() {
   if (busy || !running || !ready || !$("result").hidden || !$("msgBox").hidden) return;
   busy = true; $("btnShoot").disabled = true; $("panel").hidden = true; hideShow(); touch();
   try {
     audio(); if (!musEl.paused) duck(true);
-    const o = cur; surprisePick(o);
+    const o = cur;
     if (o.quad) {
       quadShots = []; quadLive = 0;
       const n = o.cells.length, poses = S.posesOn ? pickPoses(n) : [];
@@ -1122,10 +1047,6 @@ async function shoot() {
       $("seqMsg").textContent = "";
       const master = mk(o.W, o.H); composeQuad(master.getContext("2d"), o, o.W, o.H, true, false);
       await finish(o, master, "quad");
-    } else if (S.shotMode === "boom" && BOOM_OK) {
-      const said = await announce(S.posesAll ? pickPoses(1)[0] : null, "");
-      await countdown(+S.delay, !said, null);
-      await shootBoom(o, o === O.port ? "port" : "land");
     } else {
       const said = await announce(S.posesAll ? pickPoses(1)[0] : null, "");
       await countdown(+S.delay, !said, null);
@@ -1152,7 +1073,7 @@ function armBack() {
 }
 function stopBack() { clearInterval(backTimer); $("auto").textContent = baseMsg(); }
 function again() {
-  clearInterval(backTimer); quadShots = []; quadLive = 0; lastSaveMsg = ""; surpriseClear();
+  clearInterval(backTimer); quadShots = []; quadLive = 0; lastSaveMsg = "";
   const v = $("shotVid"); v.pause(); $("result").hidden = true; $("btnShoot").disabled = !running; touch();
 }
 
@@ -1179,7 +1100,7 @@ async function showNext() {
   const u = URL.createObjectURL(b);
   img.onload = () => { img.classList.add("on"); other.classList.remove("on"); setTimeout(() => URL.revokeObjectURL(u), 1500); };
   img.src = u;
-  const n = getCount(); $("showCount").textContent = n ? "Déjà " + n + " photo" + (n > 1 ? "s" : "") + " ce soir — touchez l'écran ou levez la main ✋" : "";
+  const n = getCount(); $("showCount").textContent = n ? "Déjà " + n + " photo" + (n > 1 ? "s" : "") + " ce soir — touchez l'écran pour revenir" : "";
 }
 function startShow() {
   if (!gal.length || !$("show").hidden) return;
@@ -1198,43 +1119,6 @@ setInterval(() => {
   if (idle > 0 && $("show").hidden && running && !busy && gal.length && $("result").hidden && $("panel").hidden && $("start").hidden && $("msgBox").hidden
       && performance.now() - lastAct > idle * 1000) startShow();
 }, 1000);
-
-// --- Déclenchement en levant la main (MediaPipe Gesture Recognizer) --------------
-const GR_URLS = ["https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/latest/gesture_recognizer.task",
-                 "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task"];
-let gr = null, grState = "", handHits = 0, handNext = 0, handCool = 0;
-const grIn = mk(320, 180), grInX = grIn.getContext("2d");
-async function loadGR() {
-  if (gr || grState === "loading") return;
-  grState = "loading"; $("handInfo").textContent = "Chargement de la détection de la main…";
-  try {
-    await ensureMP(); if (!MP.m.GestureRecognizer) throw new Error("GestureRecognizer");
-    let buf = null, err;
-    for (const u of GR_URLS) { try { const r = await fetch(u); if (!r.ok) throw new Error("HTTP " + r.status); buf = new Uint8Array(await r.arrayBuffer()); break; } catch (e) { err = e; } }
-    if (!buf) throw err || new Error("model");
-    gr = await MP.m.GestureRecognizer.createFromOptions(MP.fileset, { baseOptions: { modelAssetBuffer: buf, delegate: "CPU" }, runningMode: "VIDEO", numHands: 2 });
-    grState = "ok"; $("handInfo").textContent = "Prêt : montrez la paume ouverte face à la caméra environ une seconde pour lancer le décompte.";
-  } catch (e) { grState = "failed"; $("handInfo").textContent = "Détection de la main indisponible (connexion internet ?). Décochez puis recochez pour réessayer."; }
-}
-function handCheck() {
-  if (!gr || !S.hand || !running || busy || document.hidden || !$("panel").hidden || !$("msgBox").hidden) { if ($("handMsg").textContent) $("handMsg").textContent = ""; return; }
-  const now = performance.now(); if (now < handNext || now < handCool) return; handNext = now + 160;
-  const vw = cam.videoWidth, vh = cam.videoHeight; if (!vw) return;
-  const k = 320 / Math.max(vw, vh), w = Math.round(vw * k), h = Math.round(vh * k);
-  if (grIn.width !== w || grIn.height !== h) { grIn.width = w; grIn.height = h; }
-  grInX.drawImage(cam, 0, 0, w, h);
-  let ts = now; if (ts <= lastTs) ts = lastTs + 1; lastTs = ts;
-  let res = null; try { res = gr.recognizeForVideo(grIn, ts); } catch (e) { return; }
-  const open = ((res && res.gestures) || []).some(g => g && g[0] && g[0].categoryName === "Open_Palm" && g[0].score > 0.6);
-  handHits = open ? handHits + 1 : Math.max(0, handHits - 1);
-  $("handMsg").textContent = handHits ? "✋ " + "●".repeat(Math.min(handHits, 4)) + "○".repeat(Math.max(0, 4 - handHits)) : "";
-  if (handHits >= 4) {
-    handHits = 0; handCool = now + 3500; $("handMsg").textContent = ""; touch();
-    if (!$("show").hidden) hideShow();
-    else if (!$("result").hidden) again();
-    else if ($("start").hidden) shoot();
-  }
-}
 
 // --- Dossier d'enregistrement (Chrome / Edge sur ordinateur) ---------------------
 const FS_OK = typeof window.showDirectoryPicker === "function";
@@ -1296,16 +1180,13 @@ bindSelect("selOrient", "orient", applyOrient);
 const pickOrient = v => { S.orient = v; $("selOrient").value = v; save(); applyOrient(); };
 $("oLand").onclick = () => pickOrient("land"); $("oPort").onclick = () => pickOrient("port"); $("oQuad").onclick = () => pickOrient("quad");
 bindSelect("selMode", "mode", loadSeg);
-const rebuildBacks = () => { if (!backImg) return; buildBack(O.land); buildBack(O.port); buildBack(O.quad); applyOrient(); };
-bindSelect("selBg", "bg", rebuildBacks);
-$("colBg").value = S.bgColor;
-$("colBg").addEventListener("input", e => { S.bgColor = e.target.value; S.bg = "color"; $("selBg").value = "color"; save(); rebuildBacks(); }); bindSelect("selModel", "model", loadSeg);
+bindSelect("selModel", "model", loadSeg);
 
 bindCheck("chkSound", "sound", () => { if (S.sound) fire(); else { if (fireSrc) { try { fireSrc.stop(); } catch (e) {} fireSrc = null; } if (window.speechSynthesis) speechSynthesis.cancel(); } });
 bindCheck("chkVoice", "voice"); bindCheck("chkFire", "fire", fire);
 bindRange("rngVol", "vol", "vVol", v => { if (master) master.gain.value = v / 100; return v + " %"; });
 $("btnTest").onclick = () => { if (!audio()) return; SND.tick(3); setTimeout(() => SND.tick(2), 500); setTimeout(() => SND.tick(1), 1000); setTimeout(() => SND.shutter(), 1500); setTimeout(() => SND.jingle(), 1900); setTimeout(() => say("C'est dans la boîte !"), 2800); };
-$("btnStart").onclick = () => { audio(); if (saveDir) dirPerm(true); if (S.music && tracks.length) musPlay(); begin(); };
+$("btnStart").onclick = () => { audio(); if (saveDir) dirPerm(true); libWake(); if (S.music && tracks.length) musPlay(); begin(); };
 bindCheck("chkMusic", "music"); bindCheck("chkDuck", "duck");
 bindRange("rngMusVol", "musVol", "vMusVol", v => { musLevel(); return v + " %"; });
 $("fileMusic").onchange = async e => {
@@ -1336,31 +1217,7 @@ $("btnFull").onclick = () => { try { const d = document, e = d.documentElement; 
 if (!document.documentElement.requestFullscreen) $("btnFull").style.display = "none";
 $("status").onclick = () => { if (segFailed) { forceCpu = false; loadSeg(); } };
 $("selCam").onchange = async e => { S.camId = e.target.value; save(); try { await startCam(S.camId); } catch (err) {} };
-$("fileFrL").onchange = e => pickFrame("land", e.target);
-$("fileFrP").onchange = e => pickFrame("port", e.target);
-$("fileFrQ").onchange = e => pickFrame("quad", e.target);
-$("btnFrReset").onclick = async () => { await resetFrames(); resetBacks(); };
 async function blobImg(b) { const u = URL.createObjectURL(b); try { return await loadImg(u); } finally { URL.revokeObjectURL(u); } }
-function bgStatus() {
-  const n = k => O[k].bimgName ? "« " + O[k].bimgName + " »" : "montagne d'origine";
-  $("bgMsg").textContent = "Paysage : " + n("land") + " — Portrait : " + n("port") + ".";
-}
-async function pickBack(key, input) {
-  const f = input.files[0]; if (!f) return;
-  try {
-    O[key].bimg = await blobImg(f); O[key].bimgName = f.name;
-    S.bg = "photo"; $("selBg").value = "photo"; save(); buildBack(O[key]); if (key === "land") buildBack(O.quad); applyOrient();
-    idbSet("back-" + key, f); bgStatus();
-  } catch (err) { $("bgMsg").textContent = "Impossible de lire « " + f.name + " »."; }
-  input.value = "";
-}
-function resetBacks() {
-  for (const k of ["land", "port"]) { O[k].bimg = null; O[k].bimgName = ""; idbSet("back-" + k, null); }
-  idbSet("back", null); rebuildBacks(); bgStatus();
-}
-$("fileBgL").onchange = e => pickBack("land", e.target);
-$("fileBgP").onchange = e => pickBack("port", e.target);
-$("btnBgReset").onclick = resetBacks;
 window.addEventListener("resize", applyOrient);
 window.addEventListener("orientationchange", () => setTimeout(applyOrient, 250));
 document.addEventListener("keydown", e => {
@@ -1370,13 +1227,7 @@ document.addEventListener("keydown", e => {
 
 // --- Barre d'outils de l'écran principal ---------------------------------------
 function toolsShow() {
-  $("mPhoto").classList.toggle("on", S.shotMode !== "boom" || cur.quad || !BOOM_OK);
-  $("mBoom").classList.toggle("on", S.shotMode === "boom" && !cur.quad && BOOM_OK);
-  $("mBoom").disabled = cur.quad || !BOOM_OK;
-  $("mBoom").title = !BOOM_OK ? "Ce navigateur ne sait pas enregistrer de vidéo" : cur.quad ? "Pas de boomerang en mode 4 photos" : "";
   const f = FILTERS[S.filter]; $("cFilter").textContent = "🎨 " + (f ? f.name : "Aucun filtre"); $("cFilter").classList.toggle("on", !!f);
-  $("cSnow").classList.toggle("on", !!S.snow);
-  $("cSurprise").hidden = !deckImgs.length; $("cSurprise").classList.toggle("on", !!S.surprise);
   $("selFilter").value = S.filter;
 }
 function msgShow() {
@@ -1384,14 +1235,9 @@ function msgShow() {
   $("cMsg").textContent = t ? "✏️ « " + (t.length > 18 ? t.slice(0, 17) + "…" : t) + " »" : "✏️ Message";
   $("cMsg").classList.toggle("on", !!t);
 }
-$("mPhoto").onclick = () => { S.shotMode = "photo"; save(); toolsShow(); };
-$("mBoom").onclick = () => { S.shotMode = "boom"; save(); toolsShow(); };
 const FORDER = ["none", "bw", "sepia", "warm"];
 $("cFilter").onclick = () => { S.filter = FORDER[(FORDER.indexOf(S.filter) + 1) % FORDER.length]; save(); toolsShow(); };
 $("selFilter").onchange = e => { S.filter = e.target.value; save(); toolsShow(); };
-$("cSnow").onclick = () => { S.snow = !S.snow; save(); if (S.snow) snowInit(); toolsShow(); };
-bindSelect("selSnowAmt", "snowAmt", () => { snowInit(); });
-$("cSurprise").onclick = () => { S.surprise = !S.surprise; save(); toolsShow(); };
 $("cMsg").onclick = () => { $("inpMsg").value = S.msg || ""; $("msgBox").hidden = false; setTimeout(() => $("inpMsg").focus(), 50); };
 const msgClose = () => { $("msgBox").hidden = true; touch(); };
 $("btnMsgOk").onclick = () => {
@@ -1403,49 +1249,190 @@ $("btnMsgCancel").onclick = msgClose;
 $("inpMsg").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("btnMsgOk").click(); } if (e.key === "Escape") msgClose(); });
 bindCheck("chkPoses", "posesOn"); bindCheck("chkPosesAll", "posesAll"); bindCheck("chkMsgClear", "msgClear");
 $("txtPoses").value = S.poses; $("txtPoses").addEventListener("input", e => { S.poses = e.target.value; save(); });
-bindCheck("chkHand", "hand", () => { if (S.hand) { if (grState === "failed") grState = ""; loadGR(); } else $("handMsg").textContent = ""; });
 bindSelect("selIdle", "idle");
 bindCheck("chkCount", "showCount", countShow);
 $("btnCountReset").onclick = () => { try { localStorage.setItem("boothCount", 0); } catch (e) {} countShow(); };
 $("btnShow").onclick = () => { $("panel").hidden = true; startShow(); };
 $("btnGalClear").onclick = () => { for (const k of gal) idbSet(k, null); gal = []; idbSet("galList", []); galShow(); };
-async function deckLoad(blobs) {
-  const imgs = []; for (const b of blobs) { try { imgs.push(await blobImg(b)); } catch (e) {} }
-  deckImgs = imgs;
-  $("deckInfo").textContent = imgs.length ? imgs.length + " décor" + (imgs.length > 1 ? "s" : "") + " surprise chargé" + (imgs.length > 1 ? "s" : "") + ". Activez « 🎲 Décor surprise » sur l'écran principal." : "Aucun décor surprise : choisissez plusieurs images de fond.";
-  $("btnDeckClear").style.display = imgs.length ? "" : "none";
-  toolsShow();
+// --- Bibliothèque de contours (à gauche) et de fonds (à droite) -----------------
+const FS_DIR_OK = typeof window.showDirectoryPicker === "function";
+const KEYS = ["land", "port", "quad"], MODE_NAME = { land: "Paysage", port: "Portrait", quad: "4 photos" };
+const LIB = { frame: [], bg: [] }, dirs = { frame: null, bg: null }, applied = { land: {}, port: {}, quad: {} };
+const IMG_RE = /\.(png|webp|jpe?g|avif|gif|bmp)$/i;
+let libReady = false, libKey = "", colorKey = null;
+if (!S.sel || typeof S.sel !== "object") S.sel = {};
+for (const k of KEYS) if (!S.sel[k]) S.sel[k] = {};
+function curKey() { return cur === O.port ? "port" : cur === O.quad ? "quad" : "land"; }
+function baseName(p) { return p.split("/").pop().replace(/\.[^.]+$/, ""); }
+function hintModes(path) {
+  const p = path.toLowerCase(), m = [];
+  if (/4 ?photos|quad|photomaton|grille|mosa[iï]que/.test(p)) m.push("quad");
+  if (/paysage|landscape|horizontal/.test(p)) m.push("land");
+  if (/portrait|vertical/.test(p)) m.push("port");
+  return m;
 }
-$("fileDeck").onchange = async e => {
-  const fs = Array.from(e.target.files || []); e.target.value = ""; if (!fs.length) return;
-  await deckLoad(fs); idbSet("deck", fs); if (deckImgs.length) { S.surprise = true; save(); toolsShow(); }
-};
-$("btnDeckClear").onclick = () => { idbSet("deck", null); S.surprise = false; save(); deckLoad([]); };
+async function decodeImg(file) {
+  if (window.createImageBitmap) { try { return await createImageBitmap(file); } catch (e) {} }
+  return await blobImg(file);
+}
+function thumbOf(src, w, h, checker) {
+  const s = Math.min(136 / w, 112 / h), tw = Math.max(1, Math.round(w * s)), th = Math.max(1, Math.round(h * s));
+  const c = mk(tw, th), x = c.getContext("2d");
+  if (checker) { x.fillStyle = "#9a8f86"; x.fillRect(0, 0, tw, th); x.fillStyle = "#b9b0a8"; for (let yy = 0; yy < th; yy += 8) for (let xx = (yy / 8 % 2) * 8; xx < tw; xx += 16) x.fillRect(xx, yy, 8, 8); }
+  x.imageSmoothingQuality = "high"; x.drawImage(src, 0, 0, tw, th); return c;
+}
+function colorThumb(col, label) {
+  const c = mk(136, 76), x = c.getContext("2d"); x.fillStyle = col; x.fillRect(0, 0, 136, 76);
+  if (label) { x.fillStyle = "#fff"; x.font = "600 13px system-ui, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.shadowColor = "#000"; x.shadowBlur = 4; x.fillText(label, 68, 38); }
+  return c;
+}
+async function analyze(kind, file, path, idp) {
+  const im = await decodeImg(file), w = im.width || im.naturalWidth, h = im.height || im.naturalHeight;
+  let modes = hintModes(path);
+  if (kind === "frame") {
+    const k = 360 / Math.max(w, h), c = mk(Math.round(w * k), Math.round(h * k)); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+    const cells = findCells(c);
+    if (!cells.length) { if (im.close) im.close(); return { bad: true }; }
+    if (!modes.length) modes = [cells.length >= 2 ? "quad" : (w >= h ? "land" : "port")];
+  } else {
+    const r = w / h;
+    if (!modes.length) modes = r >= 1.1 ? ["land", "quad"] : r <= 0.9 ? ["port"] : ["land", "port", "quad"];
+    else if (modes.includes("land") && !modes.includes("quad")) modes.push("quad");
+  }
+  const thumb = thumbOf(im, w, h, kind === "frame"); if (im.close) im.close();
+  return { id: idp + path, name: baseName(path), modes, file, thumb };
+}
+async function dirOk(h, ask) {
+  try { const o = { mode: "read" }; if ((await h.queryPermission(o)) === "granted") return true; if (ask && (await h.requestPermission(o)) === "granted") return true; } catch (e) {}
+  return false;
+}
+function builtins(kind) {
+  if (kind === "frame") return [
+    { id: "b:land", name: "Raclette chez PAD", modes: ["land"], builtin: true, thumb: thumbOf(O.land.frontDef, O.land.W, O.land.H, true) },
+    { id: "b:port", name: "Raclette (portrait)", modes: ["port"], builtin: true, thumb: thumbOf(O.port.frontDef, O.port.W, O.port.H, true) },
+    { id: "b:quad", name: "Noël 2026", modes: ["quad"], builtin: true, thumb: thumbOf(O.quad.frontDef, O.quad.W, O.quad.H, true) }];
+  return [
+    { id: "b:mont", name: "Montagne", modes: KEYS, builtin: true, thumb: thumbOf(backImg, backImg.naturalWidth, backImg.naturalHeight, false) },
+    { id: "c:black", name: "Noir", modes: KEYS, color: "#000000", thumb: colorThumb("#000000") },
+    { id: "c:white", name: "Blanc", modes: KEYS, color: "#ffffff", thumb: colorThumb("#ffffff") },
+    { id: "c:color", name: "Couleur au choix", modes: KEYS, color: S.bgColor, pick: true, thumb: colorThumb(S.bgColor, "🎨 Choisir…") }];
+}
+async function libLoad(kind, ask) {
+  const info = $(kind === "frame" ? "fInfo" : "bInfo"), what = kind === "frame" ? "contour" : "fond";
+  info.textContent = "Lecture des images…";
+  const items = builtins(kind); let bad = 0, note = "";
+  const d = dirs[kind];
+  if (d) {
+    if (await dirOk(d, ask)) {
+      const walk = async (h, path, depth) => {
+        for await (const [name, e] of h.entries()) {
+          if (e.kind === "file" && IMG_RE.test(name)) {
+            try { const it = await analyze(kind, await e.getFile(), path + name, "d:"); if (it.bad) bad++; else items.push(it); } catch (err) {}
+          } else if (e.kind === "directory" && depth < 2) await walk(e, path + name + "/", depth + 1);
+        }
+      };
+      try { await walk(d, "", 0); } catch (err) { note = "Le dossier « " + d.name + " » n'a pas pu être lu. "; }
+    } else note = "Touchez ↻ pour autoriser la lecture du dossier « " + d.name + " ». ";
+  }
+  const imp = await idbGet("lib-" + kind);
+  if (Array.isArray(imp)) for (const f of imp) { try { const it = await analyze(kind, f, f.name, "i:"); if (it.bad) bad++; else items.push(it); } catch (err) {} }
+  const own = items.filter(it => !it.builtin && !it.color);
+  own.sort((a, b) => a.name.localeCompare(b.name, "fr", { numeric: true }));
+  LIB[kind] = items.filter(it => it.builtin || it.color).concat(own);
+  info.textContent = note + (d ? "Dossier « " + d.name + " » : " : "") + (own.length ? own.length + " " + what + (own.length > 1 ? "s" : "") + " personnel" + (own.length > 1 ? "s" : "") + "."
+    : d ? "aucune image." : FS_DIR_OK ? "Choisissez votre dossier avec 📁." : "Ajoutez des images avec ＋.")
+    + (bad ? " " + bad + " image" + (bad > 1 ? "s" : "") + " ignorée" + (bad > 1 ? "s" : "") + " (pas de zone transparente)." : "");
+  libRender(kind);
+  await applySelections(kind);
+}
+function libRender(kind) {
+  const key = curKey(), list = $(kind === "frame" ? "fList" : "bList");
+  $(kind === "frame" ? "fMode" : "bMode").textContent = "Mode " + MODE_NAME[key];
+  list.innerHTML = "";
+  const items = LIB[kind].filter(it => it.modes.includes(key)), selId = (applied[key][kind] || {}).id;
+  for (const it of items) {
+    const b = document.createElement("button"); b.className = "item" + (it.id === selId ? " sel" : ""); b.title = it.name;
+    b.appendChild(it.thumb); const sp = document.createElement("span"); sp.textContent = it.name; b.appendChild(sp);
+    b.onclick = () => choose(kind, key, it);
+    list.appendChild(b);
+  }
+  const own = items.filter(it => !it.builtin && !it.color).length;
+  if (!own) { const e = document.createElement("div"); e.className = "libEmpty"; e.textContent = kind === "frame" ? "Aucun contour personnel pour le mode " + MODE_NAME[key] + "." : "Aucun fond personnel pour ce mode."; list.appendChild(e); }
+}
+async function applyItem(kind, key, it) {
+  const o = O[key];
+  if (kind === "frame") {
+    if (it.builtin) { Object.assign(o, DEF[key]); custom[key] = false; o.front = o.frontDef; if (o.quad) o.cells = findCells(o.front); buildBack(o); }
+    else await useCustomFrame(key, it.file);
+  } else {
+    if (it.color) { o.bgKind = "color"; o.bgCol = it.color; o.bimg = null; }
+    else { o.bgKind = "photo"; o.bimg = it.builtin ? null : await blobImg(it.file); }
+    buildBack(o);
+  }
+  applied[key][kind] = it;
+}
+async function choose(kind, key, it) {
+  if (busy) return;
+  if (it.pick) { colorKey = key; $("bColor").value = S.bgColor; try { $("bColor").showPicker ? $("bColor").showPicker() : $("bColor").click(); } catch (e) { $("bColor").click(); } }
+  try { await applyItem(kind, key, it); S.sel[key][kind] = it.id; save(); }
+  catch (e) { $(kind === "frame" ? "fInfo" : "bInfo").textContent = "« " + it.name + " » n'a pas pu être utilisé."; }
+  libRender(kind); applyOrient(); touch();
+}
+async function applySelections(kind) {
+  for (const key of KEYS) {
+    const want = S.sel[key][kind], def = kind === "frame" ? "b:" + key : "b:mont";
+    const it = LIB[kind].find(x => x.id === want && x.modes.includes(key)) || LIB[kind].find(x => x.id === def);
+    const cur0 = applied[key][kind];
+    if (it && (!cur0 || cur0.id !== it.id || it.color)) { try { await applyItem(kind, key, it); } catch (e) { await applyItem(kind, key, LIB[kind].find(x => x.id === def)); } }
+  }
+  libRender(kind); applyOrient();
+}
+$("bColor").addEventListener("input", e => {
+  S.bgColor = e.target.value; save();
+  const it = LIB.bg.find(x => x.id === "c:color"); if (!it) return;
+  it.color = S.bgColor; const t = colorThumb(S.bgColor, "🎨 Choisir…"); it.thumb = t;
+  if (colorKey) { applyItem("bg", colorKey, it).then(() => { libRender("bg"); applyOrient(); }); }
+});
+async function pickDir(kind) {
+  try {
+    const h = await window.showDirectoryPicker({ id: kind === "frame" ? "booth-contours" : "booth-fonds", mode: "read" });
+    dirs[kind] = h; await idbSet("dir-" + kind, h); await libLoad(kind, true);
+  } catch (e) {}
+}
+async function addFiles(kind, input) {
+  const fs = Array.from(input.files || []); input.value = ""; if (!fs.length) return;
+  const old = (await idbGet("lib-" + kind)) || [], names = new Set(fs.map(f => f.name));
+  await idbSet("lib-" + kind, old.filter(f => !names.has(f.name)).concat(fs));
+  await libLoad(kind, false);
+}
+$("fDir").onclick = () => pickDir("frame"); $("bDir").onclick = () => pickDir("bg");
+$("fRe").onclick = () => libLoad("frame", true); $("bRe").onclick = () => libLoad("bg", true);
+$("fAdd").onclick = () => $("fFiles").click(); $("bAdd").onclick = () => $("bFiles").click();
+$("fFiles").onchange = e => addFiles("frame", e.target); $("bFiles").onchange = e => addFiles("bg", e.target);
+if (!FS_DIR_OK) for (const id of ["fDir", "fRe", "bDir", "bRe"]) $(id).style.display = "none";
+$("btnLibForget").onclick = async () => { dirs.frame = dirs.bg = null; await idbSet("dir-frame", null); await idbSet("dir-bg", null); libLoad("frame", false); libLoad("bg", false); };
+$("btnLibClear").onclick = async () => { await idbSet("lib-frame", null); await idbSet("lib-bg", null); libLoad("frame", false); libLoad("bg", false); };
+// Au démarrage de la caméra (geste de l'utilisateur), Chrome peut redemander l'accès aux dossiers.
+async function libWake() {
+  for (const kind of ["frame", "bg"]) {
+    const d = dirs[kind]; if (!d) continue;
+    try { if ((await d.queryPermission({ mode: "read" })) !== "granted" && (await d.requestPermission({ mode: "read" })) === "granted") libLoad(kind, false); } catch (e) {}
+  }
+}
 
 (async () => {
   applyOrient();
   backImg = await loadImg(A.back);
   await Promise.all([buildFront(O.land), buildFront(O.port), buildFront(O.quad)]);
-  O.quad.cells = findCells(O.quad.front);
+  for (const k of KEYS) O[k].frontDef = O[k].front;
+  O.quad.cells = findCells(O.quad.front); DEF.quad.cells = O.quad.cells;
   buildBack(O.land); buildBack(O.port); buildBack(O.quad);
-  // Cadres et paysage personnalisés mémorisés sur cet appareil
-  try {
-    const old = await idbGet("back");                    // ancienne version : une seule image pour les deux formats
-    for (const k of ["land", "port"]) {
-      const b = (await idbGet("back-" + k)) || old;
-      if (b) { try { O[k].bimg = await blobImg(b); O[k].bimgName = b.name || "image personnalisée"; buildBack(O[k]); } catch (e) {} }
-    }
-    buildBack(O.quad);
-    for (const key of ["land", "port", "quad"]) { const f = await idbGet("frame-" + key); if (f) { try { await useCustomFrame(key, f); } catch (e) {} } }
-    const act = [custom.land ? "paysage" : "", custom.port ? "portrait" : "", custom.quad ? "4 photos" : ""].filter(Boolean);
-    if (act.length) $("frameMsg").textContent = "Cadre personnalisé actif : " + act.join(", ") + ".";
-  } catch (e) {}
-  bgStatus();
   ready = true; applyOrient(); loop();
   loadSeg();
-  initMusic(); initDir(); galInit(); countShow(); msgShow(); snowInit(); toolsShow();
-  try { const d = await idbGet("deck"); deckLoad(Array.isArray(d) ? d : []); } catch (e) { deckLoad([]); }
-  if (S.hand) loadGR();
+  initMusic(); initDir(); galInit(); countShow(); msgShow(); toolsShow();
+  try { dirs.frame = (FS_DIR_OK && await idbGet("dir-frame")) || null; dirs.bg = (FS_DIR_OK && await idbGet("dir-bg")) || null; } catch (e) {}
+  libReady = true; libKey = "";
+  await libLoad("frame", false); await libLoad("bg", false);
   try { document.fonts.load("700 40px 'Dancing Script'"); } catch (e) {}
 })();
 </script>
